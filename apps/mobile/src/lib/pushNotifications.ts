@@ -16,8 +16,6 @@ export async function registerForPushNotifications(userId:string){
  const Constants=nativeConstants();
  Notifications.setNotificationHandler({handleNotification:async()=>({shouldPlaySound:true,shouldSetBadge:true,shouldShowBanner:true,shouldShowList:true})});
 
- // Android 13+ may not show the notification permission prompt until a
- // notification channel exists. Create it BEFORE checking/requesting permission.
  if(Platform.OS==="android"){
   await Notifications.setNotificationChannelAsync("default",{
    name:"KAMPRO notifications",
@@ -38,27 +36,26 @@ export async function registerForPushNotifications(userId:string){
   return null;
  }
 
- // EAS exposes the project ID through either config path depending on build type.
- const projectId=
-  (Constants.expoConfig?.extra as any)?.eas?.projectId ??
-  (Constants as any).easConfig?.projectId;
- if(!projectId){
-  console.error("KAMPRO push registration failed: EAS projectId is missing");
-  return null;
- }
-
  try{
-  const result=await Notifications.getExpoPushTokenAsync({projectId});
-  const token=result.data;
+  // Android uses its native FCM registration token for direct Firebase delivery.
+  // iOS retains Expo delivery until APNs direct delivery is configured separately.
+  const isAndroid=Platform.OS==="android";
+  const tokenResult=isAndroid
+   ? await Notifications.getDevicePushTokenAsync()
+   : await Notifications.getExpoPushTokenAsync({
+      projectId:(Constants.expoConfig?.extra as any)?.eas?.projectId ?? (Constants as any).easConfig?.projectId
+     });
+  const token=tokenResult.data;
+  const provider=isAndroid?"fcm":"expo";
   const{error}=await supabase.from("push_tokens").upsert(
-   {user_id:userId,token,platform:Platform.OS,updated_at:new Date().toISOString()},
+   {user_id:userId,token,platform:Platform.OS,provider,updated_at:new Date().toISOString()},
    {onConflict:"token"}
   );
   if(error){
    console.error("KAMPRO push token save failed:",error.message);
    return null;
   }
-  console.info("KAMPRO push token registered successfully");
+  console.info("KAMPRO native push token registered successfully");
   return token;
  }catch(error){
   console.error("KAMPRO push token registration failed:",error);
