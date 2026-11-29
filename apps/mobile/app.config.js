@@ -1,10 +1,10 @@
 const app = require("./app.json");
+const fs = require("node:fs");
 
 module.exports = ({ config }) => {
   const base = { ...app.expo, ...config };
   const androidMapsKey = process.env.GOOGLE_MAPS_ANDROID_API_KEY;
 
-  // react-native-maps 1.20.1 does not ship its Expo config plugin.
   // Configure the Android Maps SDK key through Expo's supported app config.
   const android = { ...(base.android || {}) };
   if (androidMapsKey) {
@@ -15,6 +15,13 @@ module.exports = ({ config }) => {
         apiKey: androidMapsKey
       }
     };
+  }
+
+  // The CI workflow injects this file from the private
+  // GOOGLE_SERVICES_JSON_BASE64 Actions secret before Expo prebuild.
+  const googleServicesFile = "./google-services.json";
+  if (fs.existsSync(googleServicesFile)) {
+    android.googleServicesFile = googleServicesFile;
   }
 
   return { ...base, android };
