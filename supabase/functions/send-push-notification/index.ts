@@ -71,8 +71,22 @@ Deno.serve(async(req)=>{
   return json({success:true,no_tokens:true});
  }
  const screens:any={message:"connections",job:"jobs",quote:"jobs",service_request:"jobs",review:"jobs",system:"notifications",connection:"connections"};
+ const suppliedCategory=String((n.data||{}).notification_category||"").toLowerCase();
+ const allowedCategories=["transactional","communication","operational","promotional"];
+ const category=allowedCategories.includes(suppliedCategory)
+  ? suppliedCategory
+  : n.type==="message" ? "communication"
+  : ["service_request","quote","job","connection"].includes(n.type) ? "transactional"
+  : "operational";
+ const suppliedPriority=String((n.data||{}).notification_priority||"").toLowerCase();
+ const priority=["high","medium","low"].includes(suppliedPriority)
+  ? suppliedPriority
+  : ["transactional","communication"].includes(category) ? "high"
+  : category==="promotional" ? "low" : "medium";
  const data=Object.fromEntries(Object.entries({
-  ...(n.data||{}),notification_id:n.id,notification_type:n.type,screen:screens[n.type]||"notifications"
+  ...(n.data||{}),notification_id:n.id,notification_type:n.type,
+  notification_category:category,notification_priority:priority,
+  screen:screens[n.type]||"notifications"
  }).map(([k,v])=>[k,typeof v==="string"?v:JSON.stringify(v)]));
  let sent=0;
  const errors:string[]=[];
