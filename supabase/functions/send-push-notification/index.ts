@@ -108,7 +108,7 @@ Deno.serve(async(req)=>{
       token:t.token,
       notification:{title:n.title,body:n.message},
       data,
-      android:{priority:"high",notification:{channel_id:"default",sound:"default"}}
+      android:{priority:priority==="high"?"HIGH":"NORMAL",notification:{channel_id:"default",sound:"default"}}
      }})
     });
     const result=await response.json();
@@ -122,7 +122,7 @@ Deno.serve(async(req)=>{
     const response=await fetch("https://exp.host/--/api/v2/push/send",{
      method:"POST",
      headers:{"Content-Type":"application/json"},
-     body:JSON.stringify({to:t.token,title:n.title,body:n.message,data,sound:"default",channelId:"default"})
+     body:JSON.stringify({to:t.token,title:n.title,body:n.message,data,sound:"default",channelId:"default",priority:priority==="high"?"high":"normal"})
     });
     const result=await response.json();
     if(response.ok&&result?.data?.status==="ok")sent++;
