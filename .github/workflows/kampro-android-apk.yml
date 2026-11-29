@@ -24,25 +24,34 @@ jobs:
       EXPO_PUBLIC_MSG91_TOKEN_AUTH: ${{ secrets.EXPO_PUBLIC_MSG91_TOKEN_AUTH }}
       EXPO_PUBLIC_MSG91_WIDGET_ID: ${{ secrets.EXPO_PUBLIC_MSG91_WIDGET_ID }}
       GOOGLE_MAPS_ANDROID_API_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_API_KEY }}
+      GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify required mobile build configuration
+      - name: Verify and install Firebase Android configuration
+        shell: bash
         run: |
-          if [ -z "$EXPO_PUBLIC_MSG91_TOKEN_AUTH" ]; then
-            echo "::error::Missing GitHub Actions secret EXPO_PUBLIC_MSG91_TOKEN_AUTH."
-            exit 1
-          fi
-          if [ -z "$EXPO_PUBLIC_MSG91_WIDGET_ID" ]; then
-            echo "::error::Missing GitHub Actions secret EXPO_PUBLIC_MSG91_WIDGET_ID. Add the MSG91 widget ID in repository Settings > Secrets and variables > Actions."
-            exit 1
-          fi
-          if [ -z "$GOOGLE_MAPS_ANDROID_API_KEY" ]; then
-            echo "::error::Missing GitHub Actions secret GOOGLE_MAPS_ANDROID_API_KEY. Add the Android Maps API key in repository Settings > Secrets and variables > Actions."
-            exit 1
-          fi
-          echo "MSG91 and Google Maps configuration is present."
+          set -euo pipefail
+          for secret_name in EXPO_PUBLIC_MSG91_TOKEN_AUTH EXPO_PUBLIC_MSG91_WIDGET_ID GOOGLE_MAPS_ANDROID_API_KEY GOOGLE_SERVICES_JSON_BASE64; do
+            if [ -z "${!secret_name:-}" ]; then
+              echo "::error::Missing GitHub Actions secret ${secret_name}. Add it in repository Settings > Secrets and variables > Actions."
+              exit 1
+            fi
+          done
+          printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > apps/mobile/google-services.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path("apps/mobile/google-services.json").read_text())
+          packages = [
+              item.get("client_info", {}).get("android_client_info", {}).get("package_name")
+              for item in data.get("client", [])
+          ]
+          if "com.vasudha.connect" not in packages:
+              raise SystemExit("Firebase config does not match Android package com.vasudha.connect")
+          print("Firebase config validated for com.vasudha.connect.")
+          PY
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -84,11 +93,3 @@ jobs:
           path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
-
-# Rebuild for removal of overlapping map legend; preserve APK 68 baseline.
-
-# Rebuild APK after active-mode role guard for unlock and job creation.
-
-# Build includes consistent public aggregate professional ratings and APK 68 upgrade version code.
-
-# Build includes automatic HEIC/HEIF to JPEG conversion for completed-work photos.
