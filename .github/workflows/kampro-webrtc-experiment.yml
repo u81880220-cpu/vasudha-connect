@@ -1,4 +1,4 @@
-name: KAMPRO WebRTC Experiment APK
+name: KAMPRO WebRTC Standalone Test APK
 
 on:
   workflow_dispatch:
@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 jobs:
-  build-webrtc-test-apk:
+  build-webrtc-standalone-apk:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -59,13 +59,13 @@ jobs:
       - name: Generate Android project
         working-directory: apps/mobile
         run: npx expo prebuild --platform android --non-interactive
-      - name: Build test APK
+      - name: Build standalone release APK (bundles JavaScript; no Metro server)
         working-directory: apps/mobile/android
-        run: ./gradlew assembleDebug --no-daemon
-      - name: Upload experimental APK
+        run: ./gradlew assembleRelease --no-daemon
+      - name: Upload standalone experimental APK
         uses: actions/upload-artifact@v4
         with:
-          name: kampro-webrtc-experiment-v43
-          path: apps/mobile/android/app/build/outputs/apk/debug/*.apk
+          name: kampro-webrtc-standalone-v43
+          path: apps/mobile/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
