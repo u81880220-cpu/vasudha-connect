@@ -99,6 +99,16 @@ export default function VoiceCall(){
       if(error||!session||session.callee_id!==user!.id||session.status!=="ringing"||!session.offer){
         Alert.alert("Call unavailable","This call is no longer available.");router.back();return;
       }
+      const accepted=await new Promise<boolean>(resolve=>{
+        Alert.alert("Incoming KAMPRO call", "Accept this private internet voice call?", [
+          {text:"Decline",style:"cancel",onPress:()=>resolve(false)},
+          {text:"Accept",onPress:()=>resolve(true)}
+        ],{cancelable:false});
+      });
+      if(!accepted){
+        await supabase.from("call_sessions").update({status:"rejected",ended_at:new Date().toISOString()}).eq("id",session.id);
+        router.replace("/connections");return;
+      }
       const peer=await setupPeer(session.id);if(!peer)return;
       await peer.setRemoteDescription(new RTCSessionDescription(session.offer));
       const answer=await peer.createAnswer({});
