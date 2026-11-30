@@ -49,8 +49,10 @@ with check (
     join public.professional_connections pc
       on pc.customer_id = c.customer_id and pc.professional_id = c.professional_id
     where c.id = conversation_id
-      and c.customer_id = caller_id
-      and c.professional_id = callee_id
+      and (
+        (c.customer_id = caller_id and c.professional_id = callee_id)
+        or (c.professional_id = caller_id and c.customer_id = callee_id)
+      )
       and pc.expires_at > now()
   )
 );
@@ -76,7 +78,7 @@ with check (
   sender_id = auth.uid()
   and exists (
     select 1 from public.call_sessions cs
-    where cs.id = call_id and cs.status = 'accepted'
+    where cs.id = call_id and cs.status in ('ringing','accepted')
       and (cs.caller_id = auth.uid() or cs.callee_id = auth.uid())
   )
 );
