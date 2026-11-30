@@ -1,9 +1,9 @@
-name: KAMPRO WebRTC Standalone Test APK
+name: KAMPRO WebRTC Startup Diagnostic APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [feature/webrtc-private-calling]
+    branches: [diagnostic/webrtc-startup-isolation]
     paths:
       - "apps/mobile/**"
       - "package.json"
@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 jobs:
-  build-webrtc-standalone-apk:
+  build-diagnostic-apk:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -25,7 +25,7 @@ jobs:
       GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
     steps:
       - uses: actions/checkout@v4
-      - name: Verify and install Firebase Android configuration
+      - name: Prepare Firebase config for separate diagnostic package
         shell: bash
         run: |
           set -euo pipefail
@@ -39,10 +39,16 @@ jobs:
           python3 - <<'PY'
           import json
           from pathlib import Path
-          data = json.loads(Path("apps/mobile/google-services.json").read_text())
-          packages = [x.get("client_info", {}).get("android_client_info", {}).get("package_name") for x in data.get("client", [])]
-          if "com.vasudha.connect" not in packages:
-              raise SystemExit("Firebase config does not match com.vasudha.connect")
+          p = Path("apps/mobile/google-services.json")
+          data = json.loads(p.read_text())
+          clients = data.get("client", [])
+          original = next((c for c in clients if c.get("client_info", {}).get("android_client_info", {}).get("package_name") == "com.vasudha.connect"), None)
+          if not original:
+              raise SystemExit("Firebase config does not contain the original KAMPRO Android client")
+          diagnostic = json.loads(json.dumps(original))
+          diagnostic["client_info"]["android_client_info"]["package_name"] = "com.vasudha.connect.diagnostic"
+          data["client"] = clients + [diagnostic]
+          p.write_text(json.dumps(data))
           PY
       - uses: actions/setup-node@v4
         with:
@@ -59,13 +65,13 @@ jobs:
       - name: Generate Android project
         working-directory: apps/mobile
         run: npx expo prebuild --platform android --non-interactive
-      - name: Build standalone release APK (bundles JavaScript; no Metro server)
+      - name: Build standalone diagnostic release APK
         working-directory: apps/mobile/android
         run: ./gradlew assembleRelease --no-daemon
-      - name: Upload standalone experimental APK
+      - name: Upload diagnostic APK
         uses: actions/upload-artifact@v4
         with:
-          name: kampro-webrtc-standalone-v43
+          name: kampro-startup-diagnostic-v44
           path: apps/mobile/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
