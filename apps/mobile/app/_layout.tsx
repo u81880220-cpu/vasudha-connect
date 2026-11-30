@@ -58,9 +58,9 @@ function IncomingCallRouter(){
     const userId=user?.id;
     if(!userId)return;
     const channel=supabase.channel("kampro-incoming-calls-"+userId)
-      .on("postgres_changes",{event:"INSERT",schema:"public",table:"call_sessions",filter:"callee_id=eq."+userId},(payload:any)=>{
+      .on("postgres_changes",{event:"UPDATE",schema:"public",table:"call_sessions",filter:"callee_id=eq."+userId},(payload:any)=>{
         const call=payload.new;
-        if(call?.status==="ringing"&&call?.id){
+        if(call?.status==="ringing"&&call?.offer&&call?.id){
           router.push({pathname:"/call",params:{callId:call.id,role:"callee",otherName:"KAMPRO contact"}});
         }
       }).subscribe();
