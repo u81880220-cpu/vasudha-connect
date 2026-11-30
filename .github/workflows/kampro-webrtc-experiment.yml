@@ -1,0 +1,71 @@
+name: KAMPRO WebRTC Experiment APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/webrtc-private-calling]
+    paths:
+      - "apps/mobile/**"
+      - "package.json"
+      - ".github/workflows/kampro-webrtc-experiment.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-webrtc-test-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+      EXPO_PUBLIC_MSG91_TOKEN_AUTH: ${{ secrets.EXPO_PUBLIC_MSG91_TOKEN_AUTH }}
+      EXPO_PUBLIC_MSG91_WIDGET_ID: ${{ secrets.EXPO_PUBLIC_MSG91_WIDGET_ID }}
+      GOOGLE_MAPS_ANDROID_API_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_API_KEY }}
+      GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and install Firebase Android configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          for secret_name in EXPO_PUBLIC_MSG91_TOKEN_AUTH EXPO_PUBLIC_MSG91_WIDGET_ID GOOGLE_MAPS_ANDROID_API_KEY GOOGLE_SERVICES_JSON_BASE64; do
+            if [ -z "${!secret_name:-}" ]; then
+              echo "::error::Missing GitHub Actions secret ${secret_name}"
+              exit 1
+            fi
+          done
+          printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > apps/mobile/google-services.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path("apps/mobile/google-services.json").read_text())
+          packages = [x.get("client_info", {}).get("android_client_info", {}).get("package_name") for x in data.get("client", [])]
+          if "com.vasudha.connect" not in packages:
+              raise SystemExit("Firebase config does not match com.vasudha.connect")
+          PY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Expo doctor
+        working-directory: apps/mobile
+        run: npx expo-doctor
+      - name: Generate Android project
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --non-interactive
+      - name: Build test APK
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleDebug --no-daemon
+      - name: Upload experimental APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: kampro-webrtc-experiment-v43
+          path: apps/mobile/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
