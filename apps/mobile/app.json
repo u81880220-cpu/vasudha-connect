@@ -1,29 +1,12 @@
 {
   "expo": {
-    "name": "KAMPRO Diagnostic",
-    "slug": "kampro-diagnostic",
-    "version": "0.1.16",
+    "name": "KAMPRO Minimal Diagnostic",
+    "slug": "kampro-minimal-diagnostic",
+    "version": "0.1.17",
     "orientation": "portrait",
-    "scheme": "kamprodiag",
+    "scheme": "kamprominimal",
     "userInterfaceStyle": "light",
     "newArchEnabled": false,
-    "plugins": [
-      "expo-router",
-      "expo-notifications"
-    ],
-    "android": {
-      "package": "com.vasudha.connect.diagnostic",
-      "versionCode": 44,
-      "permissions": [
-        "POST_NOTIFICATIONS",
-        "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION"
-      ],
-      "softwareKeyboardLayoutMode": "pan"
-    },
-    "web": { "output": "single" },
-    "extra": {
-      "eas": { "projectId": "a5d39a0e-86e0-4681-afc4-68fcf86ed288" }
-    }
+    "android": { "package": "com.vasudha.connect.minimaldiag", "versionCode": 45 }
   }
 }
