@@ -1,4 +1,4 @@
-name: KAMPRO WebRTC Startup Diagnostic APK
+name: KAMPRO Minimal Android Startup Diagnostic
 
 on:
   workflow_dispatch:
@@ -13,43 +13,14 @@ permissions:
   contents: read
 
 jobs:
-  build-diagnostic-apk:
+  build-minimal-diagnostic:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
-      EXPO_PUBLIC_MSG91_TOKEN_AUTH: ${{ secrets.EXPO_PUBLIC_MSG91_TOKEN_AUTH }}
-      EXPO_PUBLIC_MSG91_WIDGET_ID: ${{ secrets.EXPO_PUBLIC_MSG91_WIDGET_ID }}
-      GOOGLE_MAPS_ANDROID_API_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_API_KEY }}
-      GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
     steps:
       - uses: actions/checkout@v4
-      - name: Prepare Firebase config for separate diagnostic package
-        shell: bash
-        run: |
-          set -euo pipefail
-          for secret_name in EXPO_PUBLIC_MSG91_TOKEN_AUTH EXPO_PUBLIC_MSG91_WIDGET_ID GOOGLE_MAPS_ANDROID_API_KEY GOOGLE_SERVICES_JSON_BASE64; do
-            if [ -z "${!secret_name:-}" ]; then
-              echo "::error::Missing GitHub Actions secret ${secret_name}"
-              exit 1
-            fi
-          done
-          printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > apps/mobile/google-services.json
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-          p = Path("apps/mobile/google-services.json")
-          data = json.loads(p.read_text())
-          clients = data.get("client", [])
-          original = next((c for c in clients if c.get("client_info", {}).get("android_client_info", {}).get("package_name") == "com.vasudha.connect"), None)
-          if not original:
-              raise SystemExit("Firebase config does not contain the original KAMPRO Android client")
-          diagnostic = json.loads(json.dumps(original))
-          diagnostic["client_info"]["android_client_info"]["package_name"] = "com.vasudha.connect.diagnostic"
-          data["client"] = clients + [diagnostic]
-          p.write_text(json.dumps(data))
-          PY
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -57,21 +28,18 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - name: Install dependencies
+      - name: Install workspace dependencies
         run: npm install --no-audit --no-fund
-      - name: Expo doctor
-        working-directory: apps/mobile
-        run: npx expo-doctor
-      - name: Generate Android project
+      - name: Generate minimal Android project
         working-directory: apps/mobile
         run: npx expo prebuild --platform android --non-interactive
-      - name: Build standalone diagnostic release APK
+      - name: Build standalone minimal release APK
         working-directory: apps/mobile/android
         run: ./gradlew assembleRelease --no-daemon
-      - name: Upload diagnostic APK
+      - name: Upload minimal diagnostic APK
         uses: actions/upload-artifact@v4
         with:
-          name: kampro-startup-diagnostic-v44
+          name: kampro-minimal-startup-diagnostic-v45
           path: apps/mobile/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
