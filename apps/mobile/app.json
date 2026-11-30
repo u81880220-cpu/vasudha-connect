@@ -9,15 +9,19 @@
     "newArchEnabled": false,
     "plugins": [
       "expo-router",
-      "expo-notifications"
+      "expo-notifications",
+      "@config-plugins/react-native-webrtc"
     ],
     "android": {
       "package": "com.vasudha.connect",
-      "versionCode": 42,
+      "versionCode": 43,
       "permissions": [
         "POST_NOTIFICATIONS",
         "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION"
+        "ACCESS_FINE_LOCATION",
+        "RECORD_AUDIO",
+        "MODIFY_AUDIO_SETTINGS",
+        "BLUETOOTH_CONNECT"
       ],
       "softwareKeyboardLayoutMode": "pan"
     },
