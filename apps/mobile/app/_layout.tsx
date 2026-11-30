@@ -1,5 +1,5 @@
 import React from "react";
-import { Stack } from "expo-router";
+import { Stack, router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { StyleSheet, View, Text, Pressable, ScrollView, AppState } from "react-native";
 import { useEffect } from "react";
@@ -51,6 +51,24 @@ class AppErrorBoundary extends React.Component<React.PropsWithChildren, Boundary
   }
 }
 
+
+function IncomingCallRouter(){
+  const {user}=useAuth();
+  useEffect(()=>{
+    const userId=user?.id;
+    if(!userId)return;
+    const channel=supabase.channel("kampro-incoming-calls-"+userId)
+      .on("postgres_changes",{event:"INSERT",schema:"public",table:"call_sessions",filter:"callee_id=eq."+userId},(payload:any)=>{
+        const call=payload.new;
+        if(call?.status==="ringing"&&call?.id){
+          router.push({pathname:"/call",params:{callId:call.id,role:"callee",otherName:"KAMPRO contact"}});
+        }
+      }).subscribe();
+    return()=>{supabase.removeChannel(channel);};
+  },[user?.id]);
+  return null;
+}
+
 function ProfessionalLiveLocationSync(){
   const {session,mode}=useAuth();
   useEffect(()=>{
@@ -100,7 +118,7 @@ export default function RootLayout(){
     <LanguageProvider>
       <AuthProvider>
         <StatusBar style="dark" hidden={false} />
-        <ProfessionalLiveLocationSync />
+        <ProfessionalLiveLocationSync />\n        <IncomingCallRouter />
         <View style={s.webRoot}>
           <AppErrorBoundary>
             <Stack screenOptions={{headerShown:false}} />
