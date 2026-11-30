@@ -1,33 +1,33 @@
 {
   "expo": {
-    "name": "KAMPRO",
-    "slug": "vasudha-connect",
-    "version": "0.1.15",
+    "name": "KAMPRO WebRTC Test",
+    "slug": "kampro-webrtc-test",
+    "version": "0.1.16",
     "orientation": "portrait",
-    "scheme": "vasudhaconnect",
+    "scheme": "kamprowebrtctest",
     "userInterfaceStyle": "light",
     "newArchEnabled": false,
     "plugins": [
       "expo-router",
-      "expo-notifications"
+      "expo-notifications",
+      "@config-plugins/react-native-webrtc"
     ],
     "android": {
-      "package": "com.vasudha.connect",
-      "versionCode": 41,
+      "package": "com.vasudha.connect.webrtctest",
+      "versionCode": 42,
       "permissions": [
         "POST_NOTIFICATIONS",
         "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION"
+        "ACCESS_FINE_LOCATION",
+        "RECORD_AUDIO",
+        "MODIFY_AUDIO_SETTINGS",
+        "BLUETOOTH_CONNECT"
       ],
       "softwareKeyboardLayoutMode": "pan"
     },
-    "web": {
-      "output": "single"
-    },
+    "web": { "output": "single" },
     "extra": {
-      "eas": {
-        "projectId": "a5d39a0e-86e0-4681-afc4-68fcf86ed288"
-      }
+      "eas": { "projectId": "a5d39a0e-86e0-4681-afc4-68fcf86ed288" }
     }
   }
 }
