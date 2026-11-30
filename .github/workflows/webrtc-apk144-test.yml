@@ -5,8 +5,7 @@ on:
   push:
     branches: [feature/webrtc-from-working-apk144]
     paths:
-      - "apps/mobile/app.json"
-      - "apps/mobile/package.json"
+      - "apps/mobile/**"
       - ".github/workflows/webrtc-apk144-test.yml"
 
 permissions:
