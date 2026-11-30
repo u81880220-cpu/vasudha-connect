@@ -5,6 +5,7 @@ import { VasudhaLogo } from "../src/components/VasudhaLogo";
 import { useAuth } from "../src/auth/AuthProvider";
 import { supabase } from "../src/lib/supabase";
 import { KamproPage, KamproHeader, KamproCard } from "../src/components/KamproUI";
+import { startPrivateCall } from "../src/lib/privateCalling";
 
 export function ErrorBoundary({error,retry}:{error:Error;retry:()=>void}){return <SafeAreaView style={{flex:1,justifyContent:"center",padding:24,backgroundColor:"#fff"}}><Text style={{fontSize:22,fontWeight:"900",color:"#10233F"}}>Job details could not open</Text><Text style={{marginTop:8,color:"#475467"}}>{error?.message||"Unexpected error loading job details."}</Text><Pressable onPress={retry} style={{marginTop:16,padding:14,backgroundColor:"#FF4B1F",borderRadius:12,alignItems:"center"}}><Text style={{color:"#fff",fontWeight:"900"}}>Try again</Text></Pressable><Pressable onPress={()=>router.replace("/jobs")} style={{marginTop:10,padding:12,alignItems:"center"}}><Text style={{color:"#FF4B1F",fontWeight:"800"}}>Back to My Jobs</Text></Pressable></SafeAreaView>;}
 
@@ -37,8 +38,9 @@ export default function JobDetails(){
  }
  async function openChat(){if(!job)return;if(mode==="customer"){const{data:conversationId,error}=await supabase.rpc("get_or_create_conversation",{p_professional_id:job.professional_id});if(error||!conversationId){Alert.alert("Chat unavailable",error?.message||"Unable to open chat.");return;}router.push({pathname:"/chat",params:{conversationId,otherName:privateData?.professional_name||"Professional"}});}else{const{data,error}=await supabase.from("conversations").select("id").eq("customer_id",job.customer_id).eq("professional_id",job.professional_id).maybeSingle();if(error||!data){Alert.alert("Chat unavailable","No conversation is available yet.");return;}router.push({pathname:"/chat",params:{conversationId:data.id,otherName:privateData?.customer_name||"Customer"}});}}
  async function call(){
-  const phone=privateData?.customer_phone||privateData?.professional_phone;
-  if(phone)await Linking.openURL(`tel:${phone}`);else Alert.alert("Phone unavailable","Contact details are not available yet.");
+  const peerId=mode==="professional"?job?.customer_id:job?.professional_id;
+  if(!peerId){Alert.alert("Call unavailable","Contact details are not available yet.");return;}
+  await startPrivateCall(peerId,mode==="professional"?(privateData?.customer_name||"Customer"):(privateData?.professional_name||"Professional"));
  }
  async function navigate(){
   const lat=Number(privateData?.latitude ?? request?.location_latitude),lon=Number(privateData?.longitude ?? request?.location_longitude);
@@ -62,7 +64,7 @@ export default function JobDetails(){
      {job.status==="cancelled"?<View style={s.cancelNote}><Text style={s.cancelNoteTitle}>This job was cancelled</Text><Text style={s.cancelNoteText}>{job.cancellation_reason||"Cancelled by a participant."}</Text></View>:null}
     </View>
     {isLiveJob?<View style={s.mapCard}><Text style={s.mapCardTitle}>Service location</Text><Text style={s.mapCardText}>{privateData?.location_text||request?.location_text||"Location shared with the participants"}</Text><Text style={s.mapCardHint}>Open the location in Google Maps using the button below. The in-app native map preview is disabled on this screen to prevent Android crashes.</Text></View>:null}
-    {isLiveJob?<><View style={s.actions}><Pressable style={s.secondary} onPress={call}><Text style={s.secondaryText}>Call</Text></Pressable><Pressable style={s.primary} onPress={openChat}><Text style={s.primaryText}>Message</Text></Pressable></View><Pressable style={s.navigate} onPress={navigate}><Text style={s.navigateText}>{mode==="professional"?"Navigate to Customer →":"View Service Location →"}</Text></Pressable></>:null}
+    {isLiveJob?<><View style={s.actions}><Pressable style={s.secondary} onPress={call}><Text style={s.secondaryText}>☎ Call privately</Text></Pressable><Pressable style={s.primary} onPress={openChat}><Text style={s.primaryText}>Message</Text></Pressable></View><Pressable style={s.navigate} onPress={navigate}><Text style={s.navigateText}>{mode==="professional"?"Navigate to Customer →":"View Service Location →"}</Text></Pressable></>:null}
     {["worker_accepted","on_the_way","arrived"].includes(job.status)?<Pressable style={s.cancel} onPress={cancelJob}><Text style={s.cancelText}>Cancel Job</Text></Pressable>:null}
     {isLiveJob?<Pressable style={s.track} onPress={()=>router.push({pathname:"/job-tracking",params:{jobId}})}><Text style={s.trackText}>Track Job →</Text></Pressable>:null}
    </>}
