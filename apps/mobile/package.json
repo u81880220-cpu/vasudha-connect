@@ -12,9 +12,7 @@
   "expo": {
     "doctor": {
       "reactNativeDirectoryCheck": {
-        "exclude": [
-          "react-native-cashfree-pg-sdk"
-        ]
+        "exclude": ["react-native-cashfree-pg-sdk"]
       }
     }
   },
@@ -44,9 +42,9 @@
     "expo-linking": "~8.0.8",
     "react-native-razorpay": "^2.3.0",
     "expo-image-manipulator": "~14.0.7",
-    "expo-file-system": "~19.0.21"
+    "expo-file-system": "~19.0.21",
+    "react-native-webrtc": "124.0.6",
+    "@config-plugins/react-native-webrtc": "13.0.0"
   },
-  "engines": {
-    "node": "22.x"
-  }
+  "engines": { "node": "22.x" }
 }
