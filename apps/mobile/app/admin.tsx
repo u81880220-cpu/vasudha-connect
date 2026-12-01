@@ -9,7 +9,7 @@ export default function AdminScreen(){
  const[session,setSession]=useState<any>(null),[admin,setAdmin]=useState(false),[loading,setLoading]=useState(true);
  const[email,setEmail]=useState(""),[password,setPassword]=useState(""),[message,setMessage]=useState("");
  const[tab,setTab]=useState<Tab>("dashboard");
- const[search,setSearch]=useState(""),[filter,setFilter]=useState("all"),[proServiceFilter,setProServiceFilter]=useState(""),[proCityFilter,setProCityFilter]=useState(""),[proSubFilter,setProSubFilter]=useState("all"),[customerJobFilter,setCustomerJobFilter]=useState("all"),[broadcastTitle,setBroadcastTitle]=useState(""),[broadcastMessage,setBroadcastMessage]=useState(""),[broadcastAudience,setBroadcastAudience]=useState("both"),[broadcastChannel,setBroadcastChannel]=useState("both"),[broadcastCity,setBroadcastCity]=useState(""),[broadcastUserIds,setBroadcastUserIds]=useState(""),[broadcastSchedule,setBroadcastSchedule]=useState(""),[selectedRecord,setSelectedRecord]=useState<any>(null),[proDetail,setProDetail]=useState<any>(null),[proDetailLoading,setProDetailLoading]=useState(false),[customerDetail,setCustomerDetail]=useState<any>(null),[customerDetailLoading,setCustomerDetailLoading]=useState(false),[workDetail,setWorkDetail]=useState<any>(null),[workDetailLoading,setWorkDetailLoading]=useState(false);
+ const[search,setSearch]=useState(""),[filter,setFilter]=useState("all"),[proServiceFilter,setProServiceFilter]=useState(""),[proCityFilter,setProCityFilter]=useState(""),[proSubFilter,setProSubFilter]=useState("all"),[customerJobFilter,setCustomerJobFilter]=useState("all"),[customerJobCountFilter,setCustomerJobCountFilter]=useState("all"),[broadcastTitle,setBroadcastTitle]=useState(""),[broadcastMessage,setBroadcastMessage]=useState(""),[broadcastAudience,setBroadcastAudience]=useState("both"),[broadcastChannel,setBroadcastChannel]=useState("both"),[broadcastCity,setBroadcastCity]=useState(""),[broadcastUserIds,setBroadcastUserIds]=useState(""),[broadcastSchedule,setBroadcastSchedule]=useState(""),[selectedRecord,setSelectedRecord]=useState<any>(null),[proDetail,setProDetail]=useState<any>(null),[proDetailLoading,setProDetailLoading]=useState(false),[customerDetail,setCustomerDetail]=useState<any>(null),[customerDetailLoading,setCustomerDetailLoading]=useState(false),[workDetail,setWorkDetail]=useState<any>(null),[workDetailLoading,setWorkDetailLoading]=useState(false);
  const[data,setData]=useState<any>({pros:[],verification:[],customers:[],services:[],connections:[],subscriptions:[],operations:[],payments:[],notifications:[],templates:[],broadcasts:[],analytics:null,complaints:[],feedback:[],portfolio:[],audit:[],configuration:{settings:[],flags:[],locations:[],packages:[],categories:[],subscriptionPlans:[]},subscriptionPayments:[],offers:[],serviceRequests:[]});
 
  useEffect(()=>{let mounted=true;
@@ -282,11 +282,23 @@ export default function AdminScreen(){
       if(customerJobFilter==="active")return j.active>0;
       if(customerJobFilter==="completed")return j.completed>0;
       if(customerJobFilter==="cancelled")return j.cancelled>0;
-      if(customerJobFilter==="disputed")return j.disputed>0;
+      if(customerJobFilter==="disputed"&&j.disputed===0)return false;
+      if(customerJobCountFilter==="0")return j.total===0;
+      if(customerJobCountFilter==="1")return j.total===1;
+      if(customerJobCountFilter==="2")return j.total===2;
+      if(customerJobCountFilter==="3")return j.total===3;
+      if(customerJobCountFilter==="4")return j.total===4;
+      if(customerJobCountFilter==="5")return j.total===5;
+      if(customerJobCountFilter==="6-10")return j.total>=6&&j.total<=10;
+      if(customerJobCountFilter==="10+")return j.total>10;
       return true;
      });
      return <>
-      <Text style={s.muted}>Filter customers by their KAMPRO job activity.</Text>
+      <Text style={s.muted}>Filter customers by total number of jobs.</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filterTabs}>
+       {[[ "all","Any number"],["0","0 jobs"],["1","1 job"],["2","2 jobs"],["3","3 jobs"],["4","4 jobs"],["5","5 jobs"],["6-10","6–10 jobs"],["10+","More than 10"]].map(([v,label])=><Pressable key={v} style={customerJobCountFilter===v?s.filterActive:s.filterButton} onPress={()=>setCustomerJobCountFilter(v)}><Text style={customerJobCountFilter===v?s.filterActiveText:s.filterText}>{label}</Text></Pressable>)}
+      </ScrollView>
+      <Text style={s.muted}>Additional job status filters</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filterTabs}>
        {[["all","All customers"],["has_jobs","Has jobs"],["no_jobs","No jobs"],["active","Active jobs"],["completed","Completed jobs"],["cancelled","Cancelled jobs"],["disputed","Disputed jobs"]].map(([v,label])=><Pressable key={v} style={customerJobFilter===v?s.filterActive:s.filterButton} onPress={()=>setCustomerJobFilter(v)}><Text style={customerJobFilter===v?s.filterActiveText:s.filterText}>{label}</Text></Pressable>)}
       </ScrollView>
