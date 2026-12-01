@@ -13,7 +13,24 @@ import { useKamproLanguage } from "../src/i18n/LanguageProvider";
 export default function Notifications(){
  const {session,mode}=useAuth(); const {t}=useKamproLanguage();
  const [tab,setTab]=useState("All");const [items,setItems]=useState<any[]>([]);const [loading,setLoading]=useState(true);const user=session?.user;
- useEffect(()=>{load();if(!user)return;const ch=supabase.channel("notifications-"+user.id).on("postgres_changes",{event:"INSERT",schema:"public",table:"notifications",filter:`user_id=eq.${user.id}`},p=>setItems(x=>[p.new,...x])).subscribe();return()=>{supabase.removeChannel(ch)};},[user?.id]);
+ useEffect(()=>{
+  let active=true;
+  void load();
+  if(!user)return;
+  // Use a fresh topic for each effect lifecycle. React may remount this screen
+  // before the previous channel's asynchronous removal has completed.
+  const topic=`notifications-${user.id}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const channel=supabase
+   .channel(topic)
+   .on("postgres_changes",{event:"INSERT",schema:"public",table:"notifications",filter:`user_id=eq.${user.id}`},payload=>{
+    if(active)setItems(current=>[payload.new,...current]);
+   });
+  channel.subscribe();
+  return()=>{
+   active=false;
+   void supabase.removeChannel(channel);
+  };
+ },[user?.id]);
  async function load(){if(!user){setLoading(false);return;}setLoading(true);const {data,error}=await supabase.from("notifications").select("*").eq("user_id",user.id).order("created_at",{ascending:false}).limit(50);if(error)Alert.alert("Unable to load notifications",error.message);else setItems(data||[]);setLoading(false);}
  async function read(id:string){const{error}=await supabase.rpc("mark_notification_read",{p_id:id});if(error){Alert.alert("Unable to mark notification",error.message);return;}setItems(x=>x.map(n=>n.id===id?{...n,read_at:new Date().toISOString()}:n));}
  async function openNotification(n:any){
