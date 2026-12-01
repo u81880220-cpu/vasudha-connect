@@ -55,6 +55,23 @@ export async function registerForPushNotifications(userId:string){
    console.error("KAMPRO push token save failed:",error.message);
    return null;
   }
+
+  // Once Android's native FCM token is saved for this account, remove only
+  // that account's obsolete Expo Android tokens. This keeps customer and
+  // professional accounts on the same direct-FCM delivery path without
+  // touching another user's tokens or deleting the working token on failure.
+  if(isAndroid){
+   const{error:cleanupError}=await supabase
+    .from("push_tokens")
+    .delete()
+    .eq("user_id",userId)
+    .eq("platform","android")
+    .eq("provider","expo");
+   if(cleanupError){
+    console.warn("KAMPRO obsolete Expo token cleanup failed:",cleanupError.message);
+   }
+  }
+
   console.info("KAMPRO native push token registered successfully");
   return token;
  }catch(error){
