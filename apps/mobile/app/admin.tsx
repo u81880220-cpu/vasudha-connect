@@ -9,7 +9,7 @@ export default function AdminScreen(){
  const[session,setSession]=useState<any>(null),[admin,setAdmin]=useState(false),[loading,setLoading]=useState(true);
  const[email,setEmail]=useState(""),[password,setPassword]=useState(""),[message,setMessage]=useState("");
  const[tab,setTab]=useState<Tab>("dashboard");
- const[search,setSearch]=useState(""),[filter,setFilter]=useState("all"),[proServiceFilter,setProServiceFilter]=useState(""),[proCityFilter,setProCityFilter]=useState(""),[proSubFilter,setProSubFilter]=useState("all"),[broadcastTitle,setBroadcastTitle]=useState(""),[broadcastMessage,setBroadcastMessage]=useState(""),[broadcastAudience,setBroadcastAudience]=useState("both"),[broadcastChannel,setBroadcastChannel]=useState("both"),[broadcastCity,setBroadcastCity]=useState(""),[broadcastUserIds,setBroadcastUserIds]=useState(""),[broadcastSchedule,setBroadcastSchedule]=useState(""),[selectedRecord,setSelectedRecord]=useState<any>(null),[proDetail,setProDetail]=useState<any>(null),[proDetailLoading,setProDetailLoading]=useState(false),[customerDetail,setCustomerDetail]=useState<any>(null),[customerDetailLoading,setCustomerDetailLoading]=useState(false),[workDetail,setWorkDetail]=useState<any>(null),[workDetailLoading,setWorkDetailLoading]=useState(false);
+ const[search,setSearch]=useState(""),[filter,setFilter]=useState("all"),[proServiceFilter,setProServiceFilter]=useState(""),[proCityFilter,setProCityFilter]=useState(""),[proSubFilter,setProSubFilter]=useState("all"),[customerJobFilter,setCustomerJobFilter]=useState("all"),[broadcastTitle,setBroadcastTitle]=useState(""),[broadcastMessage,setBroadcastMessage]=useState(""),[broadcastAudience,setBroadcastAudience]=useState("both"),[broadcastChannel,setBroadcastChannel]=useState("both"),[broadcastCity,setBroadcastCity]=useState(""),[broadcastUserIds,setBroadcastUserIds]=useState(""),[broadcastSchedule,setBroadcastSchedule]=useState(""),[selectedRecord,setSelectedRecord]=useState<any>(null),[proDetail,setProDetail]=useState<any>(null),[proDetailLoading,setProDetailLoading]=useState(false),[customerDetail,setCustomerDetail]=useState<any>(null),[customerDetailLoading,setCustomerDetailLoading]=useState(false),[workDetail,setWorkDetail]=useState<any>(null),[workDetailLoading,setWorkDetailLoading]=useState(false);
  const[data,setData]=useState<any>({pros:[],verification:[],customers:[],services:[],connections:[],subscriptions:[],operations:[],payments:[],notifications:[],templates:[],broadcasts:[],analytics:null,complaints:[],feedback:[],portfolio:[],audit:[],configuration:{settings:[],flags:[],locations:[],packages:[],categories:[],subscriptionPlans:[]},subscriptionPayments:[],offers:[],serviceRequests:[]});
 
  useEffect(()=>{let mounted=true;
@@ -270,7 +270,38 @@ export default function AdminScreen(){
       })}
      </Section>}
    {tab==="verification"&&<Section title="Pending verification">{!data.verification.length?<Text style={s.muted}>No pending verification requests.</Text>:data.verification.map((x:any)=><View key={x.document_id} style={s.item}><View style={{flex:1}}><Text style={s.rowTitle}>{x.professional_name||"Professional"}</Text><Text style={s.muted}>{x.document_type||"Document"} • {x.city||""} {x.state||""}</Text></View><View style={s.actions}><Pressable style={s.secondary} onPress={()=>openDocument(x.document_path)}><Text>View</Text></Pressable><Pressable style={s.secondary} onPress={()=>verify(x.document_id,"approved")}><Text>Approve</Text></Pressable><Pressable style={s.danger} onPress={()=>verify(x.document_id,"rejected")}><Text style={s.dangerText}>Reject</Text></Pressable></View></View>)}</Section>}
-   {tab==="customers"&&<Section title="Customers">{!filtered("customers").length?<Text style={s.muted}>No customers match the current filters.</Text>:filtered("customers").map((x:any)=><Pressable key={x.id||x.user_id} style={s.item} onPress={()=>inspectCustomer(x.id||x.user_id)}><View style={{flex:1}}><Text style={s.rowTitle}>{x.display_name||"Customer"}</Text><Text style={s.muted}>{(x.city||"")+" "+(x.state||"")} • Trust {Math.round(x.customer_trust_score||0)}/100</Text></View><Text style={s.badge}>{x.jobs_completed||0} jobs</Text></Pressable>)}</Section>}
+   {tab==="customers"&&<Section title="Customers">
+    {(()=>{
+     const jobs=data.operations||[];
+     const statsFor=(id:string)=>{const mine=jobs.filter((j:any)=>j.customer_id===id);return {total:mine.length,active:mine.filter((j:any)=>["quote_accepted","worker_accepted","on_the_way","arrived","work_started"].includes(j.status)).length,completed:mine.filter((j:any)=>["work_completed","customer_confirmed"].includes(j.status)).length,cancelled:mine.filter((j:any)=>j.status==="cancelled").length,disputed:mine.filter((j:any)=>j.status==="disputed").length};};
+     const allCustomers=filtered("customers");
+     const rows=allCustomers.map((x:any)=>({...x,_jobs:statsFor(x.user_id||x.id)})).filter((x:any)=>{
+      const j=x._jobs;
+      if(customerJobFilter==="has_jobs")return j.total>0;
+      if(customerJobFilter==="no_jobs")return j.total===0;
+      if(customerJobFilter==="active")return j.active>0;
+      if(customerJobFilter==="completed")return j.completed>0;
+      if(customerJobFilter==="cancelled")return j.cancelled>0;
+      if(customerJobFilter==="disputed")return j.disputed>0;
+      return true;
+     });
+     return <>
+      <Text style={s.muted}>Filter customers by their KAMPRO job activity.</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filterTabs}>
+       {[["all","All customers"],["has_jobs","Has jobs"],["no_jobs","No jobs"],["active","Active jobs"],["completed","Completed jobs"],["cancelled","Cancelled jobs"],["disputed","Disputed jobs"]].map(([v,label])=><Pressable key={v} style={customerJobFilter===v?s.filterActive:s.filterButton} onPress={()=>setCustomerJobFilter(v)}><Text style={customerJobFilter===v?s.filterActiveText:s.filterText}>{label}</Text></Pressable>)}
+      </ScrollView>
+      <Text style={s.muted}>Showing {rows.length} of {allCustomers.length} customers • Job activity is based on the latest 500 jobs loaded in Operations.</Text>
+      {!rows.length?<Text style={s.muted}>No customers match this job filter.</Text>:rows.map((x:any)=><Pressable key={x.user_id||x.id} style={s.item} onPress={()=>inspectCustomer(x.user_id||x.id)}>
+       <View style={{flex:1}}>
+        <Text style={s.rowTitle}>{x.display_name||"Customer"}</Text>
+        <Text style={s.muted}>{(x.city||"")+" "+(x.state||"")} • Trust {Math.round(x.customer_trust_score||0)}/100</Text>
+        <Text style={s.muted}>Jobs: {x._jobs.total} total • {x._jobs.active} active • {x._jobs.completed} completed • {x._jobs.cancelled} cancelled{x._jobs.disputed?" • "+x._jobs.disputed+" disputed":""}</Text>
+       </View>
+       <Text style={s.badge}>{x._jobs.total} jobs</Text>
+      </Pressable>)}
+     </>;
+    })()}
+   </Section>}
     {tab==="services"&&<Section title="Service catalogue">
       <View style={s.catalog}>
         <View style={s.catalogHead}>
