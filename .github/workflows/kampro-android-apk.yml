@@ -5,7 +5,7 @@ name: KAMPRO Android APK Build
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/customer-location-and-auth-ux, fix/apk68-compact-service-picker, fix/notification-realtime-channel-lifecycle]
+    branches: [main, feature/customer-location-and-auth-ux, fix/apk68-compact-service-picker, fix/notification-realtime-channel-lifecycle, chore/kampro-branded-launcher-icon]
     paths:
       - "apps/mobile/**"
       - ".github/workflows/kampro-android-apk.yml"
