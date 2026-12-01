@@ -1,0 +1,1 @@
+KAMPRO Android launcher icon source. The SVG is configured as both the app icon and Android adaptive foreground artwork. Adaptive background color: #03072F. Keep the mark centered within Android's safe icon area.
