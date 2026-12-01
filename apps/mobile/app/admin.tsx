@@ -97,6 +97,14 @@ export default function AdminScreen(){
   if(error){setMessage("Category could not be saved: "+error.message);return;}
   setMessage("Category saved successfully.");await refreshCategoryList();
  }
+ async function deleteServiceCategory(category:any){
+  const confirmed=window.confirm("Delete category '"+category.name+"'? This cannot be undone. Categories containing services cannot be deleted.");
+  if(!confirmed)return;
+  const{error}=await supabase.rpc("admin_delete_service_category",{p_category_id:category.id});
+  if(error){setMessage("Category could not be deleted: "+error.message);return;}
+  setMessage("Category deleted successfully.");
+  await refreshCategoryList();
+ }
  async function moveServiceCategory(categoryId:string,direction:-1|1){
   const categories=[...(data.configuration.categories||[])].sort((a:any,b:any)=>Number(a.sort_order||0)-Number(b.sort_order||0)||a.name.localeCompare(b.name));
   const index=categories.findIndex((x:any)=>x.id===categoryId),target=index+direction;
@@ -332,7 +340,7 @@ export default function AdminScreen(){
           <View style={s.actions}>
             <Pressable disabled={index===0} style={[s.secondary,index===0&&{opacity:0.35}]} onPress={()=>moveServiceCategory(category.id,-1)}><Text>↑</Text></Pressable>
             <Pressable disabled={index===ordered.length-1} style={[s.secondary,index===ordered.length-1&&{opacity:0.35}]} onPress={()=>moveServiceCategory(category.id,1)}><Text>↓</Text></Pressable>
-            <Pressable style={s.secondary} onPress={()=>saveServiceCategory(category)}><Text>Edit</Text></Pressable>
+            <Pressable style={s.secondary} onPress={()=>saveServiceCategory(category)}><Text>Edit</Text></Pressable>\n            <Pressable style={s.danger} onPress={()=>deleteServiceCategory(category)}><Text style={s.dangerText}>Delete</Text></Pressable>
           </View>
         </View>)}
       </View>
