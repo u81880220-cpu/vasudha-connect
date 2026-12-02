@@ -27,7 +27,27 @@ export default function Chat(){
  const serviceName=first(routeParams.serviceName);
  const subServiceName=first(routeParams.subServiceName);
  const {user,mode}=useAuth();const [messages,setMessages]=useState<any[]>([]);const [body,setBody]=useState("");const [sending,setSending]=useState(false);const [loading,setLoading]=useState(true);const [chatActive,setChatActive]=useState(true);const [chatStatus,setChatStatus]=useState<string|null>(null);
- useEffect(()=>{load();if(!conversationId)return;const ch=supabase.channel("chat-"+conversationId).on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:`conversation_id=eq.${conversationId}`},payload=>setMessages(prev=>prev.some(x=>x.id===payload.new.id)?prev:[...prev,payload.new])).subscribe();return()=>{supabase.removeChannel(ch);};},[conversationId]);
+ useEffect(()=>{
+  let active=true;
+  void load();
+  if(!conversationId)return;
+  // Channel removal is asynchronous; use a unique topic for every screen lifecycle.
+  const topic=`chat-${conversationId}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const channel=supabase
+   .channel(topic)
+   .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:`conversation_id=eq.${conversationId}`},payload=>{
+    if(active)setMessages(prev=>prev.some(x=>x.id===payload.new.id)?prev:[...prev,payload.new]);
+   });
+  channel.subscribe((status,error)=>{
+   if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"){
+    console.warn("KAMPRO chat realtime subscription failed:",status,error?.message||"");
+   }
+  });
+  return()=>{
+   active=false;
+   void supabase.removeChannel(channel);
+  };
+ },[conversationId]);
  async function load(){
   if(!conversationId){setMessages([]);setChatActive(false);setChatStatus("unavailable");setLoading(false);return;}
   setLoading(true);
