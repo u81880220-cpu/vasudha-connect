@@ -2,7 +2,7 @@
   "expo": {
     "name": "KAMPRO",
     "slug": "vasudha-connect",
-    "version": "0.1.15",
+    "version": "0.1.16",
     "icon": "./assets/kampro-launcher-icon.png",
     "orientation": "portrait",
     "scheme": "vasudhaconnect",
@@ -14,7 +14,7 @@
     ],
     "android": {
       "package": "com.vasudha.connect",
-      "versionCode": 41,
+      "versionCode": 42,
       "adaptiveIcon": {
         "foregroundImage": "./assets/kampro-launcher-icon.png",
         "backgroundColor": "#03072F"
