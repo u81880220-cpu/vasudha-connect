@@ -15,19 +15,67 @@ export async function registerForPushNotifications(userId:string){
  const Notifications=nativeNotifications();
  const Constants=nativeConstants();
  Notifications.setNotificationHandler({handleNotification:async()=>({shouldPlaySound:true,shouldSetBadge:true,shouldShowBanner:true,shouldShowList:true})});
+
+ if(Platform.OS==="android"){
+  await Notifications.setNotificationChannelAsync("default",{
+   name:"KAMPRO notifications",
+   importance:Notifications.AndroidImportance.MAX,
+   vibrationPattern:[0,250,250,250],
+   sound:"default"
+  });
+ }
+
  const current=await Notifications.getPermissionsAsync();
  let status=current.status;
- if(status!=="granted"){const asked=await Notifications.requestPermissionsAsync();status=asked.status;}
- if(status!=="granted")return null;
- if(Platform.OS==="android")await Notifications.setNotificationChannelAsync("default",{name:"VASUDHA CONNECT",importance:Notifications.AndroidImportance.DEFAULT,sound:"default"});
+ if(status!=="granted"){
+  const asked=await Notifications.requestPermissionsAsync();
+  status=asked.status;
+ }
+ if(status!=="granted"){
+  console.warn("KAMPRO push permission not granted:",status);
+  return null;
+ }
+
  try{
-  const projectId=(Constants.expoConfig?.extra as any)?.eas?.projectId;
-  const result=await Notifications.getExpoPushTokenAsync(projectId?{projectId}:undefined);
-  const token=result.data;
-  const{error}=await supabase.from("push_tokens").upsert({user_id:userId,token,platform:Platform.OS,updated_at:new Date().toISOString()},{onConflict:"token"});
-  if(error)return null;
+  // Android uses its native FCM registration token for direct Firebase delivery.
+  // iOS retains Expo delivery until APNs direct delivery is configured separately.
+  const isAndroid=Platform.OS==="android";
+  const tokenResult=isAndroid
+   ? await Notifications.getDevicePushTokenAsync()
+   : await Notifications.getExpoPushTokenAsync({
+      projectId:(Constants.expoConfig?.extra as any)?.eas?.projectId ?? (Constants as any).easConfig?.projectId
+     });
+  const token=tokenResult.data;
+  const provider=isAndroid?"fcm":"expo";
+  const{error}=await supabase.from("push_tokens").upsert(
+   {user_id:userId,token,platform:Platform.OS,provider,updated_at:new Date().toISOString()},
+   {onConflict:"token"}
+  );
+  if(error){
+   console.error("KAMPRO push token save failed:",error.message);
+   return null;
+  }
+
+  // Remove only this account's obsolete Expo Android tokens after the native
+  // FCM token has been saved successfully. Never delete tokens on logout.
+  if(isAndroid){
+   const{error:cleanupError}=await supabase
+    .from("push_tokens")
+    .delete()
+    .eq("user_id",userId)
+    .eq("platform","android")
+    .eq("provider","expo");
+   if(cleanupError){
+    console.warn("KAMPRO obsolete Expo token cleanup failed:",cleanupError.message);
+   }
+  }
+
+  console.info("KAMPRO native push token registered successfully");
   return token;
- }catch{return null;}
+ }catch(error){
+  console.error("KAMPRO push token registration failed:",error);
+  return null;
+ }
 }
 
 export function registerNotificationTapHandler(){
