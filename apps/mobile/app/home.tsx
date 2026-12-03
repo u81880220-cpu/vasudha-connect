@@ -1,4 +1,5 @@
 import {Link,router} from "expo-router";
+import Svg,{Path,Rect,Circle} from "react-native-svg";
 import {getKamproLocation,setKamproLocation,getCurrentKamproLocation} from "../src/lib/kamproLocation";
 import {Alert,AppState,Image,KeyboardAvoidingView,Modal,Platform,Pressable,SafeAreaView,ScrollView,StyleSheet,Switch,Text,TextInput,View,ActivityIndicator,useWindowDimensions} from "react-native";
 import {useEffect,useState} from "react";
@@ -55,7 +56,7 @@ export default function HomeScreen(){
   try{await signOut();router.replace("/auth")}
   catch(e:any){Alert.alert("Sign out failed",e?.message||"Please try again.")}
  }
- return <><KamproPage><View style={s.top}><VasudhaLogo/><View style={s.topActions}><LanguageSwitch/><Pressable accessibilityRole="button" accessibilityLabel="Wallet" onPress={()=>router.push(customer?"/connection-packages":"/professional-subscription")} style={s.bell}><Text style={s.bellText}>👛</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel="Notifications" onPress={()=>router.push("/notifications")} style={s.bell}><Text style={s.bellText}>🔔</Text>{unreadNotifications>0?<View style={s.badge}><Text style={s.badgeText}>{unreadNotifications>99?"99+":unreadNotifications}</Text></View>:null}</Pressable></View></View>
+ return <><KamproPage><View style={s.top}><VasudhaLogo/><View style={s.topActions}><LanguageSwitch/><Pressable accessibilityRole="button" accessibilityLabel="Notifications" onPress={()=>router.push("/notifications")} style={s.bell}><Text style={s.bellText}>🔔</Text>{unreadNotifications>0?<View style={s.badge}><Text style={s.badgeText}>{unreadNotifications>99?"99+":unreadNotifications}</Text></View>:null}</Pressable><Pressable accessibilityRole="button" accessibilityLabel="Wallet" onPress={()=>router.push(customer?"/connection-packages":"/professional-subscription")} style={s.bell}><Svg width={22} height={22} viewBox="0 0 24 24"><Rect x={3} y={6} width={18} height={14} rx={2.5} fill="none" stroke="#10233F" strokeWidth={1.8}/><Path d="M3.5 9.5H21M15.5 14h5.2" fill="none" stroke="#FF4B1F" strokeWidth={1.9} strokeLinecap="round"/><Circle cx={16.2} cy={14} r={1} fill="#FF4B1F"/></Svg></Pressable></View></View>
   {customer?<CustomerHome name={customerName} avatarUrl={customerAvatarUrl}/>:<ProfessionalHome/>}
   <Pressable accessibilityRole="button" disabled={switching} onPress={toggleMode} style={[s.switch,switching&&s.disabled]}><Text style={s.switchText}>{switching?t("switching"):customer?t("switchToProfessional"):t("switchToCustomer")}</Text><Text style={s.arrow}>›</Text></Pressable>
  </KamproPage><AppBottomNav/></>
