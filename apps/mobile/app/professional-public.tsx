@@ -56,6 +56,11 @@ export default function ProfessionalPublic(){
   if(!latestEligibility?.eligible){Alert.alert("Professional temporarily unavailable",latestEligibility?.reason||"This professional cannot receive new customer connections right now.");return;}
   if(balance<1){router.push("/connection-packages");return;}
   setBusy(true);
+  // The home screen restores the registered account mode locally. Older accounts can
+  // have a stale profiles.current_mode value, so synchronise the server-side mode
+  // before calling the authoritative unlock RPC. Keep the database guard in place.
+  const{error:modeSyncError}=await supabase.rpc("switch_app_mode",{p_mode:"customer"});
+  if(modeSyncError){setBusy(false);Alert.alert("Unable to confirm Customer mode",modeSyncError.message||"Please switch to Customer mode and try again.");return;}
   const{error}=await supabase.rpc("unlock_professional",{p_professional_id:professionalId});
   setBusy(false);
   if(error)Alert.alert("Unable to unlock",error.message);else{Alert.alert("Professional unlocked","Phone and KAMPRO chat are now available for this professional.");load();}
