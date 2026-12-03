@@ -10,6 +10,9 @@ function nativeConstants(){
   return require("expo-constants").default as typeof import("expo-constants").default;
 }
 
+let activePushToken:string|null=null;
+let activePushUserId:string|null=null;
+
 export async function registerForPushNotifications(userId:string){
  if(Platform.OS!=="android"&&Platform.OS!=="ios")return null;
  const Notifications=nativeNotifications();
@@ -47,10 +50,14 @@ export async function registerForPushNotifications(userId:string){
      });
   const token=tokenResult.data;
   const provider=isAndroid?"fcm":"expo";
-  const{error}=await supabase.from("push_tokens").upsert(
-   {user_id:userId,token,platform:Platform.OS,provider,updated_at:new Date().toISOString()},
-   {onConflict:"token"}
-  );
+  // Use the authenticated RPC because the same physical device token may
+  // already be registered to a different account on this phone. The RPC
+  // safely transfers ownership to the account currently signed in.
+  const{error}=await supabase.rpc("register_push_token",{
+   p_token:token,
+   p_platform:Platform.OS,
+   p_provider:provider
+  });
   if(error){
    console.error("KAMPRO push token save failed:",error.message);
    return null;
@@ -72,11 +79,38 @@ export async function registerForPushNotifications(userId:string){
    }
   }
 
+  activePushToken=token;
+  activePushUserId=userId;
   console.info("KAMPRO native push token registered successfully");
   return token;
  }catch(error){
   console.error("KAMPRO push token registration failed:",error);
   return null;
+ }
+}
+
+export async function unregisterForPushNotifications(userId:string){
+ if(Platform.OS!=="android"&&Platform.OS!=="ios")return;
+ try{
+  let token=activePushUserId===userId?activePushToken:null;
+  if(!token){
+   const Notifications=nativeNotifications();
+   const Constants=nativeConstants();
+   const tokenResult=Platform.OS==="android"
+    ? await Notifications.getDevicePushTokenAsync()
+    : await Notifications.getExpoPushTokenAsync({
+       projectId:(Constants.expoConfig?.extra as any)?.eas?.projectId ?? (Constants as any).easConfig?.projectId
+      });
+   token=tokenResult.data;
+  }
+  if(token){
+   const{error}=await supabase.from("push_tokens").delete().eq("user_id",userId).eq("token",token);
+   if(error)console.warn("KAMPRO push token cleanup failed:",error.message);
+  }
+ }catch(error){
+  console.warn("KAMPRO push token cleanup failed:",error);
+ }finally{
+  if(activePushUserId===userId){activePushToken=null;activePushUserId=null;}
  }
 }
 
