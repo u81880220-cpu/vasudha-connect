@@ -1,7 +1,7 @@
 import { Session } from "@supabase/supabase-js";
 import { createContext, PropsWithChildren, useContext, useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
-import { registerForPushNotifications, registerNotificationTapHandler } from "../lib/pushNotifications";
+import { registerForPushNotifications, registerNotificationTapHandler, unregisterForPushNotifications } from "../lib/pushNotifications";
 
 type AppMode="customer"|"professional";
 type AuthContextValue={session:Session|null;user:Session["user"]|null;loading:boolean;mode:AppMode;setMode:(mode:AppMode)=>Promise<void>;signOut:()=>Promise<void>};
@@ -81,7 +81,10 @@ export function AuthProvider({children}:PropsWithChildren){
    setModeState(nextMode);
  }
 
- async function signOut(){await supabase.auth.signOut();}
+ async function signOut(){
+   if(session?.user?.id)await unregisterForPushNotifications(session.user.id);
+   await supabase.auth.signOut();
+ }
 
  return <AuthContext.Provider value={{session,user:session?.user??null,loading,mode,setMode,signOut}}>{children}</AuthContext.Provider>;
 }
