@@ -1,5 +1,5 @@
 import { Session } from "@supabase/supabase-js";
-import { createContext, PropsWithChildren, useContext, useEffect, useState } from "react";
+import { createContext, PropsWithChildren, useContext, useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { registerForPushNotifications, registerNotificationTapHandler } from "../lib/pushNotifications";
 
@@ -11,6 +11,7 @@ export function AuthProvider({children}:PropsWithChildren){
  const[session,setSession]=useState<Session|null>(null);
  const[mode,setModeState]=useState<AppMode>("customer");
  const[loading,setLoading]=useState(true);
+ const modeSyncPromiseRef=useRef<Promise<void>>(Promise.resolve());
 
  useEffect(()=>{
    let mounted=true;
@@ -20,7 +21,6 @@ export function AuthProvider({children}:PropsWithChildren){
      if(error)console.warn("KAMPRO session restore:",error.message);
      setSession(data.session);
      setLoading(false);
-     if(data.session){ void loadMode(data.session.user.id,data.session.user.user_metadata?.initial_mode); }
    }).catch((error)=>{
      if(mounted){console.warn("KAMPRO session restore failed",error);setLoading(false);}
    });
@@ -28,8 +28,7 @@ export function AuthProvider({children}:PropsWithChildren){
    const{data:listener}=supabase.auth.onAuthStateChange((_event,next)=>{
      if(!mounted)return;
      setSession(next);
-     if(next){ void loadMode(next.user.id,next.user.user_metadata?.initial_mode); }
-     else setModeState("customer");
+     if(!next) setModeState("customer");
      setLoading(false);
    });
 
@@ -58,14 +57,25 @@ export function AuthProvider({children}:PropsWithChildren){
    };
  },[session?.user?.id]);
 
- async function loadMode(_userId:string,registeredMode?:unknown){
-   // Always restore the account's registration role after login. Never infer the default from current_mode,
-   // because that field changes when the user switches modes inside the app.
-   setModeState(registeredMode==="professional"?"professional":"customer");
- }
+ // Restore the registered primary mode in both the UI and database on login/session restore.
+ // Server-side unlock and job creation checks use profiles.current_mode.
+ // User-ID dependency prevents token refreshes from undoing a manual mode switch.
+ useEffect(()=>{
+   const userId=session?.user?.id;
+   if(!userId)return;
+   const registeredMode:AppMode=session.user.user_metadata?.initial_mode==="professional"?"professional":"customer";
+   setModeState(registeredMode);
+   const syncPromise=(async()=>{
+     const{error}=await supabase.rpc("switch_app_mode",{p_mode:registeredMode});
+     if(error) console.warn("KAMPRO primary mode sync failed:",error.message);
+   })();
+   modeSyncPromiseRef.current=syncPromise;
+ },[session?.user?.id]);
 
  async function setMode(nextMode:AppMode){
    if(!session) return;
+   // Prevent a late login sync from overwriting a mode switch made immediately after opening.
+   await modeSyncPromiseRef.current;
    const{error}=await supabase.rpc("switch_app_mode",{p_mode:nextMode});
    if(error)throw error;
    setModeState(nextMode);
