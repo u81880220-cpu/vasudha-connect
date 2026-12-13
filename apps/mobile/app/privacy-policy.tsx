@@ -16,7 +16,7 @@ export default function PrivacyPolicy({ kind }: { kind: "privacy" | "terms" }) {
         </View>
         <Text style={s.t}>{privacy ? "Privacy Policy" : "Terms of Service"}</Text>
         <Text style={s.date}>KAMPRO · Last updated 27 October 2026</Text>
-        <View style={s.notice}><Text style={s.noticeText}>Publisher review required: before using this policy for Google Play submission, confirm it matches the production app, backend, and every enabled third-party service.</Text></View>
+      
         <Text style={s.h}>Who we are</Text>
         <Text style={s.p}>KAMPRO helps customers discover local service professionals and send service requests. For privacy questions or data requests, contact the publisher at {email}.</Text>
         <Text style={s.h}>Information we process</Text>
