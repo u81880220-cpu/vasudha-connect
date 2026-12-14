@@ -14,7 +14,7 @@
     ],
     "android": {
       "package": "com.vasudha.connect",
-      "versionCode": 45,
+      "versionCode": 46,
       "adaptiveIcon": {
         "foregroundImage": "./assets/kampro-launcher-icon.png",
         "backgroundColor": "#03072F"
