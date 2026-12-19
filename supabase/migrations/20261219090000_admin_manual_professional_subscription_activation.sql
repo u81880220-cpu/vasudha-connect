@@ -64,6 +64,7 @@ begin
     when 'monthly' then interval '1 month'
     when 'two_months' then interval '2 months'
     when 'quarterly' then interval '3 months'
+    when 'six_months' then interval '6 months'
     when 'annual' then interval '1 year'
     else null
   end;
