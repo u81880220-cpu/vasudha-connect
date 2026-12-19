@@ -403,6 +403,37 @@ export default function AdminScreen(){
    </Section>}
    {tab==="subscriptions"&&<Section title="Professional Subscriptions">
     <Text style={s.muted}>Professional subscriptions are a KAMPRO revenue stream. Service payments between customers and professionals remain outside KAMPRO.</Text>
+    <Pressable style={s.primary} onPress={async()=>{
+      setMessage("");
+      const term=(window.prompt("Search professional by name or Professional ID")||"").trim().toLowerCase();
+      if(!term)return;
+      const matches=(data.pros||[]).filter((p:any)=>String(p.display_name||"").toLowerCase().includes(term)||String(p.user_id||"").toLowerCase()===term);
+      if(!matches.length){setMessage("No professional found. Refresh the Admin Console and try again.");return;}
+      let pro=matches[0];
+      if(matches.length>1){
+        const pick=Number(window.prompt("Choose professional number:\\n"+matches.map((p:any,i)=>String(i+1)+". "+(p.display_name||"Professional")+" • "+p.user_id).join("\\n"),"1")||"0");
+        if(!Number.isInteger(pick)||pick<1||pick>matches.length){setMessage("No valid professional selected.");return;}
+        pro=matches[pick-1];
+      }
+      const activePlans=(data.configuration.subscriptionPlans||[]).filter((p:any)=>p.status==="active");
+      if(!activePlans.length){setMessage("No active subscription plans are configured.");return;}
+      const choice=Number(window.prompt("Choose an existing active plan:\\n"+activePlans.map((p:any,i)=>String(i+1)+". "+p.name+" • ₹"+Number(p.price_inr||0)+" • "+p.connection_limit+" connections • "+p.billing_interval).join("\\n"),"1")||"0");
+      if(!Number.isInteger(choice)||choice<1||choice>activePlans.length){setMessage("No valid plan selected.");return;}
+      const plan=activePlans[choice-1];
+      const paymentMode=(window.prompt("Payment mode: cash, upi, bank_transfer"+(Number(plan.price_inr||0)===0?", or free":"") ,"upi")||"").trim().toLowerCase();
+      const allowed=Number(plan.price_inr||0)===0?["free","cash","upi","bank_transfer"]:["cash","upi","bank_transfer"];
+      if(!allowed.includes(paymentMode)){setMessage("Choose a valid payment mode. Paid plans cannot be activated as Free.");return;}
+      const paymentReference=(window.prompt("Payment reference / transaction ID (optional)")||"").trim();
+      if(Number(plan.price_inr||0)>0&&!window.confirm("Confirm ₹"+Number(plan.price_inr).toLocaleString("en-IN")+" received for "+plan.name+" via "+paymentMode.toUpperCase()+"?"))return;
+      if(!window.confirm("Activate "+plan.name+" for "+(pro.display_name||"this professional")+"?"))return;
+      setMessage("Activating subscription…");
+      const{data:subscriptionId,error}=await supabase.rpc("admin_activate_professional_subscription",{p_professional_id:pro.user_id,p_plan_id:plan.plan_id,p_payment_mode:paymentMode,p_payment_reference:paymentReference||null});
+      if(error){setMessage("Subscription activation failed: "+error.message);return;}
+      setMessage("Subscription activated successfully. Subscription ID: "+subscriptionId);
+      await loadAll();
+    }}>
+     <Text style={s.primaryText}>Activate New Subscription</Text>
+    </Pressable>
     <Pressable style={s.primary} onPress={()=>{const code=window.prompt("Plan code");if(!code)return;const name=window.prompt("Plan name");if(!name)return;const price=Number(window.prompt("Price in INR","0")||0);const limit=Number(window.prompt("New job connections for this plan","1")||0);const interval=(window.prompt("Duration: monthly, two_months, quarterly or annual","two_months")||"two_months").toLowerCase();if(!Number.isInteger(limit)||limit<0){setMessage("Enter a valid connection allowance.");return;}act("admin_save_subscription_plan",{p_action:"create",p_code:code,p_name:name,p_price_inr:price,p_connection_limit:limit,p_billing_interval:interval,p_active:true,p_sort_order:0},"Subscription plan created.");}}>
      <Text style={s.primaryText}>Add subscription plan</Text>
     </Pressable>
