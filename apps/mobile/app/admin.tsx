@@ -49,18 +49,23 @@ export default function AdminScreen(){
   const confirmed=window.confirm(d.mode==="reject"?"Reject this professional service request?":"Approve this request and assign the service to the professional?");
   if(!confirmed)return;
   setMessage("Processing professional service request…");
-  const{data:result,error}=await supabase.rpc("admin_decide_professional_service_request",{
-   p_request_id:d.requestId,
-   p_mode:d.mode,
-   p_category_id:d.mode==="attach_existing_category"?d.categoryId:null,
-   p_new_category_name:d.mode==="create_new_category"?d.newCategoryName.trim():null,
-   p_existing_service_id:d.mode==="attach_existing_category"?(d.existingServiceId||null):null,
-   p_rejection_reason:d.mode==="reject"?d.rejectionReason.trim():null
-  });
-  if(error){setMessage("Service request decision failed: "+error.message);return;}
-  setMessage(d.mode==="reject"?"Request rejected. The service catalogue was not changed.":"Request approved and professional service assignment created.");
-  setServiceRequestDraft(null);
-  await loadAll();
+  try{
+   const{data:result,error}=await supabase.rpc("admin_decide_professional_service_request",{
+    p_request_id:d.requestId,
+    p_mode:d.mode,
+    p_category_id:d.mode==="attach_existing_category"?d.categoryId:null,
+    p_new_category_name:d.mode==="create_new_category"?d.newCategoryName.trim():null,
+    p_existing_service_id:d.mode==="attach_existing_category"?(d.existingServiceId||null):null,
+    p_rejection_reason:d.mode==="reject"?d.rejectionReason.trim():null
+   });
+   if(error)throw error;
+   if(!result?.success)throw new Error("The server did not confirm the decision. Please refresh and check the request status.");
+   setServiceRequestDraft(null);
+   await loadAll();
+   setMessage(d.mode==="reject"?"Request rejected. The service catalogue was not changed.":"Request approved and assigned to the professional. The request list has been refreshed.");
+  }catch(error:any){
+   setMessage("Service request decision failed: "+(error?.message||String(error)));
+  }
  }
  async function sendBroadcast(){
   setMessage("");
@@ -204,6 +209,7 @@ export default function AdminScreen(){
   const dashMetric=(label:string,value:string|number,tabTarget?:Tab,sub?:string)=><Pressable key={label} style={s.metric} onPress={tabTarget?()=>setTab(tabTarget):undefined}><Text style={s.muted}>{label}</Text><Text style={s.metricValue}>{String(value)}</Text>{sub?<Text style={s.muted}>{sub}</Text>:null}{tabTarget?<Text style={s.linkHint}>View details →</Text>:null}</Pressable>;
   const dashAction=(label:string,count:number,target:Tab,detail:string)=><Pressable key={label} style={s.actionRow} onPress={()=>setTab(target)}><View style={{flex:1}}><Text style={s.rowTitle}>{label}</Text><Text style={s.muted}>{detail}</Text></View><Text style={s.actionCount}>{count}</Text><Text style={s.linkHint}>View →</Text></Pressable>;
  return <View style={s.page}>
+  {message?<View style={{marginHorizontal:12,marginTop:8,padding:11,borderRadius:8,backgroundColor:message.toLowerCase().includes("failed")||message.toLowerCase().includes("error")?"#FDECEC":"#EAF7EE"}}><Text style={{color:message.toLowerCase().includes("failed")||message.toLowerCase().includes("error")?"#9B1C1C":"#176B38",fontWeight:"600"}}>{message}</Text></View>:null}
   <View style={s.header}><View><Text style={s.logo}>KAMPRO</Text><Text style={s.title}>Admin Console</Text></View><Pressable onPress={signOut} style={s.secondary}><Text>Sign out</Text></Pressable></View>
   <View style={s.navWrap}><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.tabs}>{tabs.map(x=><Pressable key={x} onPress={()=>setTab(x)} style={tab===x?s.tabActive:s.tab}><Text style={tab===x?s.tabTextActive:s.tabText}>{x==="dashboard"?"Dashboard":x[0].toUpperCase()+x.slice(1)}</Text></Pressable>)}</ScrollView></View>
   <ScrollView style={s.body} contentContainerStyle={s.bodyInner}>
