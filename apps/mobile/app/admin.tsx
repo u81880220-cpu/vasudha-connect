@@ -409,7 +409,8 @@ export default function AdminScreen(){
     {!data.serviceRequests.filter((x:any)=>x.status==="pending").length&&<Text style={s.muted}>No pending service requests.</Text>}
     {data.serviceRequests.filter((x:any)=>x.status==="pending").map((x:any)=>{
      const d=serviceRequestDraft?.requestId===x.id?serviceRequestDraft:null;
-     const matching=(data.serviceCatalogue||[]).filter((v:any)=>v.category_id===d?.categoryId&&String(v.name||"").trim().toLowerCase()===String(x.service_name||"").trim().toLowerCase());
+     const categoryServices=(data.serviceCatalogue||[]).filter((v:any)=>v.category_id===d?.categoryId);
+     const matching=categoryServices.filter((v:any)=>String(v.name||"").trim().toLowerCase()===String(x.service_name||"").trim().toLowerCase());
      return <View key={x.id} style={{borderTopWidth:1,borderTopColor:"#edf0ef",paddingVertical:16,gap:9}}>
       <Text style={s.rowTitle}>{x.service_name}{x.sub_service_name?" · "+x.sub_service_name:""}</Text>
       <Text style={s.muted}>Requested category: {x.category_name}</Text>
@@ -434,9 +435,10 @@ export default function AdminScreen(){
          <Pressable style={s.filterInput} onPress={()=>setServiceRequestDraft({...d,serviceOpen:!d.serviceOpen})}><Text style={s.filterText}>{d.existingServiceId?("Use existing: "+(matching.find((v:any)=>v.id===d.existingServiceId)?.name||"Service")):"Create requested service if it does not already exist ▾"}</Text></Pressable>
          {d.serviceOpen?<View style={{borderWidth:1,borderColor:"#d9dfdc",borderRadius:10,padding:8,gap:6}}>
           <Pressable style={{padding:9,borderRadius:8,backgroundColor:!d.existingServiceId?"#FFF0EA":"#fff"}} onPress={()=>setServiceRequestDraft({...d,existingServiceId:"",serviceOpen:false})}><Text style={s.filterText}>Create “{x.service_name}” if not already present</Text></Pressable>
-          {matching.map((v:any)=><Pressable key={v.id} style={{padding:9,borderRadius:8,backgroundColor:d.existingServiceId===v.id?"#FFF0EA":"#fff"}} onPress={()=>setServiceRequestDraft({...d,existingServiceId:v.id,serviceOpen:false})}><Text style={s.filterText}>Use existing: {v.name}</Text></Pressable>)}
+          {categoryServices.map((v:any)=><Pressable key={v.id} style={{padding:9,borderRadius:8,backgroundColor:d.existingServiceId===v.id?"#FFF0EA":"#fff"}} onPress={()=>setServiceRequestDraft({...d,existingServiceId:v.id,serviceOpen:false})}><Text style={s.filterText}>Use existing: {v.name}</Text></Pressable>)}
          </View>:null}
-         {matching.length===0?<Text style={s.muted}>No matching service exists here. Approval will create it and check duplicates again on the server.</Text>:null}
+         {categoryServices.length===0?<Text style={s.muted}>No active services exist in this category. Approval will create the requested service and check duplicates again on the server.</Text>:null}
+         {matching.length>0?<Text style={s.muted}>A service with the same name already exists. Select it above to avoid creating a duplicate.</Text>:null}
         </>:null}
        </>:null}
        {d.mode==="create_new_category"?<>
