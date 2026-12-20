@@ -26,6 +26,7 @@ declare
   v_sub_slug text;
   v_slug_suffix text;
   v_assignment_created boolean := false;
+  v_assignment_rows integer := 0;
 begin
   if not public.is_admin() then
     raise exception 'Admin access required';
@@ -144,7 +145,8 @@ begin
   values(r.professional_id,v_sub_service_id,0,
     not exists(select 1 from public.professional_sub_services where professional_id=r.professional_id))
   on conflict (professional_id,sub_service_id) do nothing;
-  get diagnostics v_assignment_created = row_count;
+  get diagnostics v_assignment_rows = row_count;
+  v_assignment_created := v_assignment_rows > 0;
 
   update public.professional_service_requests
      set status='approved',admin_note=null,reviewed_by=auth.uid(),reviewed_at=now(),updated_at=now()
