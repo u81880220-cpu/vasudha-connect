@@ -9,8 +9,8 @@ export default function AdminScreen(){
  const[session,setSession]=useState<any>(null),[admin,setAdmin]=useState(false),[loading,setLoading]=useState(true);
  const[email,setEmail]=useState(""),[password,setPassword]=useState(""),[message,setMessage]=useState("");
  const[tab,setTab]=useState<Tab>("dashboard");
- const[search,setSearch]=useState(""),[filter,setFilter]=useState("all"),[proServiceFilter,setProServiceFilter]=useState(""),[proCityFilter,setProCityFilter]=useState(""),[proSubFilter,setProSubFilter]=useState("all"),[customerJobFilter,setCustomerJobFilter]=useState("all"),[customerJobCountFilter,setCustomerJobCountFilter]=useState("all"),[broadcastTitle,setBroadcastTitle]=useState(""),[broadcastMessage,setBroadcastMessage]=useState(""),[broadcastAudience,setBroadcastAudience]=useState("both"),[broadcastChannel,setBroadcastChannel]=useState("both"),[broadcastCity,setBroadcastCity]=useState(""),[broadcastUserIds,setBroadcastUserIds]=useState(""),[broadcastSchedule,setBroadcastSchedule]=useState(""),[selectedRecord,setSelectedRecord]=useState<any>(null),[selectedSubscriptionPlanId,setSelectedSubscriptionPlanId]=useState<string|null>(null),[opsStatusFilter,setOpsStatusFilter]=useState("all"),[opsDateFilter,setOpsDateFilter]=useState("30"),[opsServiceFilter,setOpsServiceFilter]=useState(""),[opsCustomerFilter,setOpsCustomerFilter]=useState(""),[opsProfessionalFilter,setOpsProfessionalFilter]=useState(""),[paymentTypeFilter,setPaymentTypeFilter]=useState("all"),[paymentStatusFilter,setPaymentStatusFilter]=useState("all"),[paymentDateFilter,setPaymentDateFilter]=useState("30"),[paymentPersonFilter,setPaymentPersonFilter]=useState(""),[paymentPackageFilter,setPaymentPackageFilter]=useState("all"),[paymentPlanFilter,setPaymentPlanFilter]=useState("all"),[proDetail,setProDetail]=useState<any>(null),[proDetailLoading,setProDetailLoading]=useState(false),[customerDetail,setCustomerDetail]=useState<any>(null),[customerDetailLoading,setCustomerDetailLoading]=useState(false),[workDetail,setWorkDetail]=useState<any>(null),[workDetailLoading,setWorkDetailLoading]=useState(false);
- const[data,setData]=useState<any>({pros:[],verification:[],customers:[],services:[],connections:[],subscriptions:[],operations:[],payments:[],notifications:[],templates:[],broadcasts:[],analytics:null,complaints:[],feedback:[],portfolio:[],audit:[],configuration:{settings:[],flags:[],locations:[],packages:[],categories:[],subscriptionPlans:[]},subscriptionPayments:[],offers:[],serviceRequests:[]});
+ const[search,setSearch]=useState(""),[filter,setFilter]=useState("all"),[proServiceFilter,setProServiceFilter]=useState(""),[proCityFilter,setProCityFilter]=useState(""),[proSubFilter,setProSubFilter]=useState("all"),[customerJobFilter,setCustomerJobFilter]=useState("all"),[customerJobCountFilter,setCustomerJobCountFilter]=useState("all"),[broadcastTitle,setBroadcastTitle]=useState(""),[broadcastMessage,setBroadcastMessage]=useState(""),[broadcastAudience,setBroadcastAudience]=useState("both"),[broadcastChannel,setBroadcastChannel]=useState("both"),[broadcastCity,setBroadcastCity]=useState(""),[broadcastUserIds,setBroadcastUserIds]=useState(""),[broadcastSchedule,setBroadcastSchedule]=useState(""),[selectedRecord,setSelectedRecord]=useState<any>(null),[serviceRequestDraft,setServiceRequestDraft]=useState<any>(null),[selectedSubscriptionPlanId,setSelectedSubscriptionPlanId]=useState<string|null>(null),[opsStatusFilter,setOpsStatusFilter]=useState("all"),[opsDateFilter,setOpsDateFilter]=useState("30"),[opsServiceFilter,setOpsServiceFilter]=useState(""),[opsCustomerFilter,setOpsCustomerFilter]=useState(""),[opsProfessionalFilter,setOpsProfessionalFilter]=useState(""),[paymentTypeFilter,setPaymentTypeFilter]=useState("all"),[paymentStatusFilter,setPaymentStatusFilter]=useState("all"),[paymentDateFilter,setPaymentDateFilter]=useState("30"),[paymentPersonFilter,setPaymentPersonFilter]=useState(""),[paymentPackageFilter,setPaymentPackageFilter]=useState("all"),[paymentPlanFilter,setPaymentPlanFilter]=useState("all"),[proDetail,setProDetail]=useState<any>(null),[proDetailLoading,setProDetailLoading]=useState(false),[customerDetail,setCustomerDetail]=useState<any>(null),[customerDetailLoading,setCustomerDetailLoading]=useState(false),[workDetail,setWorkDetail]=useState<any>(null),[workDetailLoading,setWorkDetailLoading]=useState(false);
+ const[data,setData]=useState<any>({pros:[],verification:[],customers:[],services:[],connections:[],subscriptions:[],operations:[],payments:[],notifications:[],templates:[],broadcasts:[],analytics:null,complaints:[],feedback:[],portfolio:[],audit:[],configuration:{settings:[],flags:[],locations:[],packages:[],categories:[],subscriptionPlans:[]},subscriptionPayments:[],offers:[],serviceRequests:[],serviceCategories:[],serviceCatalogue:[]});
 
  useEffect(()=>{let mounted=true;
   supabase.auth.getSession().then(async({data:d})=>{if(!mounted)return;setSession(d.session);if(d.session)await checkAdmin();setLoading(false)});
@@ -29,12 +29,38 @@ export default function AdminScreen(){
   const{data:serviceRequests,error:serviceRequestsError}=await supabase.from("professional_service_requests").select("*").order("created_at",{ascending:false});
   const{data:feedback,error:feedbackError}=await supabase.from("user_feedback").select("*").order("created_at",{ascending:false});
   const{data:homeServiceSettings,error:homeServiceSettingsError}=await supabase.rpc("admin_home_service_settings");
+  const{data:serviceCategories,error:serviceCategoriesError}=await supabase.from("service_categories").select("id,name,slug,status").eq("status","active").order("sort_order").order("name");
+  const{data:serviceCatalogue,error:serviceCatalogueError}=await supabase.from("service_catalogue_services").select("id,category_id,name,slug,status").eq("status","active").order("name");
   if(homeServiceSettingsError)setMessage("Home service settings: "+homeServiceSettingsError.message);
   if(configurationError)setMessage(configurationError.message);
   if(offersError)setMessage("Offers: "+offersError.message);
   if(serviceRequestsError)setMessage("Service requests: "+serviceRequestsError.message);
+  if(serviceCategoriesError)setMessage("Service categories: "+serviceCategoriesError.message);
+  if(serviceCatalogueError)setMessage("Service catalogue: "+serviceCatalogueError.message);
   if(feedbackError)setMessage("Feedback: "+feedbackError.message);
-  setData({...Object.fromEntries(results),offers:offers||[],serviceRequests:serviceRequests||[],feedback:feedback||[],homeServiceSettings:homeServiceSettings||[],configuration:{...(configuration||{settings:[],flags:[],locations:[],packages:[],categories:[]}),subscriptionPlans:subscriptionPlans||[]}});
+  setData({...Object.fromEntries(results),offers:offers||[],serviceRequests:serviceRequests||[],serviceCategories:serviceCategories||[],serviceCatalogue:serviceCatalogue||[],feedback:feedback||[],homeServiceSettings:homeServiceSettings||[],configuration:{...(configuration||{settings:[],flags:[],locations:[],packages:[],categories:[]}),subscriptionPlans:subscriptionPlans||[]}});
+ }
+ async function decideProfessionalServiceRequest(){
+  const d=serviceRequestDraft;
+  if(!d?.requestId)return;
+  if(d.mode==="attach_existing_category"&&!d.categoryId){setMessage("Select an active category.");return;}
+  if(d.mode==="create_new_category"&&!d.newCategoryName?.trim()){setMessage("Enter a new category name.");return;}
+  if(d.mode==="reject"&&!d.rejectionReason?.trim()){setMessage("Enter a rejection reason.");return;}
+  const confirmed=window.confirm(d.mode==="reject"?"Reject this professional service request?":"Approve this request and assign the service to the professional?");
+  if(!confirmed)return;
+  setMessage("Processing professional service request…");
+  const{data:result,error}=await supabase.rpc("admin_decide_professional_service_request",{
+   p_request_id:d.requestId,
+   p_mode:d.mode,
+   p_category_id:d.mode==="attach_existing_category"?d.categoryId:null,
+   p_new_category_name:d.mode==="create_new_category"?d.newCategoryName.trim():null,
+   p_existing_service_id:d.mode==="attach_existing_category"?(d.existingServiceId||null):null,
+   p_rejection_reason:d.mode==="reject"?d.rejectionReason.trim():null
+  });
+  if(error){setMessage("Service request decision failed: "+error.message);return;}
+  setMessage(d.mode==="reject"?"Request rejected. The service catalogue was not changed.":"Request approved and professional service assignment created.");
+  setServiceRequestDraft(null);
+  await loadAll();
  }
  async function sendBroadcast(){
   setMessage("");
@@ -379,10 +405,56 @@ export default function AdminScreen(){
     </Section>}
    {tab==="connections"&&<Section title="Connections"><Text style={s.muted}>Customer-to-professional access history. Connections are read-only here; purchasing and access rules remain protected by the marketplace RPCs.</Text>{!filtered("connections").length?<Text style={s.muted}>No connections found.</Text>:filtered("connections").map((x:any)=><View key={x.connection_id} style={s.item}><View style={{flex:1}}><Text style={s.rowTitle}>{x.customer_name||"Customer"} → {x.professional_name||"Professional"}</Text><Text style={s.muted}>Purchased {x.purchased_at?new Date(x.purchased_at).toLocaleString():"—"} • Expires {x.expires_at?new Date(x.expires_at).toLocaleString():"—"}</Text><Text style={s.muted}>Last accessed {x.last_accessed_at?new Date(x.last_accessed_at).toLocaleString():"Never"}</Text></View><Text style={s.badge}>{x.is_active?"Active":"Expired"}</Text></View>)}</Section>}
    {tab==="serviceRequests"&&<Section title="Professional service requests">
-    <Text style={s.muted}>Professionals can suggest missing services. Approving a request adds its category/service/sub-service to the live catalogue; rejection leaves the catalogue unchanged.</Text>
+    <Text style={s.muted}>Review each request and choose an existing active category, create a new category, or reject it with a reason. Approval automatically adds the service to the professional’s profile.</Text>
     {!data.serviceRequests.filter((x:any)=>x.status==="pending").length&&<Text style={s.muted}>No pending service requests.</Text>}
-    {data.serviceRequests.filter((x:any)=>x.status==="pending").map((x:any)=><View key={x.id} style={s.item}><View style={{flex:1}}><Text style={s.rowTitle}>{x.service_name}{x.sub_service_name?" · "+x.sub_service_name:""}</Text><Text style={s.muted}>Category: {x.category_name}</Text>{x.description?<Text style={s.muted}>{x.description}</Text>:null}<Text style={s.muted}>Professional ID: {x.professional_id}</Text><Text style={s.muted}>Submitted: {x.created_at?new Date(x.created_at).toLocaleString():"—"}</Text></View><View style={s.actions}><Pressable style={s.primary} onPress={()=>act("admin_review_professional_service_request",{p_request_id:x.id,p_decision:"approved",p_admin_note:null},"Service request approved and added to catalogue.",loadAll,"service_request",x.id,{service:x.service_name})}><Text style={s.primaryText}>Approve</Text></Pressable><Pressable style={s.danger} onPress={()=>act("admin_review_professional_service_request",{p_request_id:x.id,p_decision:"rejected",p_admin_note:null},"Service request rejected.",loadAll,"service_request",x.id,{service:x.service_name})}><Text style={s.dangerText}>Reject</Text></Pressable></View></View>)}
-    <Text style={s.sectionTitle}>Recently reviewed</Text>{data.serviceRequests.filter((x:any)=>x.status!=="pending").slice(0,20).map((x:any)=><View key={x.id} style={s.item}><View style={{flex:1}}><Text style={s.rowTitle}>{x.service_name}{x.sub_service_name?" · "+x.sub_service_name:""}</Text><Text style={s.muted}>{x.category_name} · {x.status}{x.admin_note?" · "+x.admin_note:""}</Text></View><Text style={s.badge}>{x.status}</Text></View>)}
+    {data.serviceRequests.filter((x:any)=>x.status==="pending").map((x:any)=>{
+     const d=serviceRequestDraft?.requestId===x.id?serviceRequestDraft:null;
+     const matching=(data.serviceCatalogue||[]).filter((v:any)=>v.category_id===d?.categoryId&&String(v.name||"").trim().toLowerCase()===String(x.service_name||"").trim().toLowerCase());
+     return <View key={x.id} style={{borderTopWidth:1,borderTopColor:"#edf0ef",paddingVertical:16,gap:9}}>
+      <Text style={s.rowTitle}>{x.service_name}{x.sub_service_name?" · "+x.sub_service_name:""}</Text>
+      <Text style={s.muted}>Requested category: {x.category_name}</Text>
+      {x.description?<Text style={s.muted}>{x.description}</Text>:null}
+      <Text style={s.muted}>Professional ID: {x.professional_id}</Text>
+      <Text style={s.muted}>Submitted: {x.created_at?new Date(x.created_at).toLocaleString():"—"}</Text>
+      {!d?<View style={s.actions}>
+       <Pressable style={s.primary} onPress={()=>setServiceRequestDraft({requestId:x.id,mode:"attach_existing_category",categoryId:"",existingServiceId:"",newCategoryName:"",rejectionReason:""})}><Text style={s.primaryText}>Attach to Existing Category</Text></Pressable>
+       <Pressable style={s.secondary} onPress={()=>setServiceRequestDraft({requestId:x.id,mode:"create_new_category",categoryId:"",existingServiceId:"",newCategoryName:x.category_name||"",rejectionReason:""})}><Text>Create New Category</Text></Pressable>
+       <Pressable style={s.danger} onPress={()=>setServiceRequestDraft({requestId:x.id,mode:"reject",categoryId:"",existingServiceId:"",newCategoryName:"",rejectionReason:""})}><Text style={s.dangerText}>Reject</Text></Pressable>
+      </View>:<>
+       <View style={s.actions}>
+        {["attach_existing_category","create_new_category","reject"].map((mode:string)=><Pressable key={mode} style={d.mode===mode?s.tabActive:s.tab} onPress={()=>setServiceRequestDraft({...d,mode,categoryId:mode==="attach_existing_category"?d.categoryId:"",existingServiceId:""})}><Text style={d.mode===mode?s.tabTextActive:s.tabText}>{mode==="attach_existing_category"?"Existing category":mode==="create_new_category"?"New category":"Reject"}</Text></Pressable>)}
+       </View>
+       {d.mode==="attach_existing_category"?<>
+        <Text style={s.muted}>Select an existing active category</Text>
+        <View style={{flexDirection:"row",flexWrap:"wrap",gap:7}}>
+         {(data.serviceCategories||[]).map((c:any)=><Pressable key={c.id} style={d.categoryId===c.id?s.filterActive:s.filterButton} onPress={()=>setServiceRequestDraft({...d,categoryId:c.id,existingServiceId:""})}><Text style={d.categoryId===c.id?s.filterActiveText:s.filterText}>{c.name}</Text></Pressable>)}
+        </View>
+        {d.categoryId?<><Text style={s.muted}>Matching service in this category (optional)</Text>
+         <View style={{flexDirection:"row",flexWrap:"wrap",gap:7}}>
+          <Pressable style={!d.existingServiceId?s.filterActive:s.filterButton} onPress={()=>setServiceRequestDraft({...d,existingServiceId:""})}><Text style={!d.existingServiceId?s.filterActiveText:s.filterText}>Create “{x.service_name}” if not already present</Text></Pressable>
+          {matching.map((v:any)=><Pressable key={v.id} style={d.existingServiceId===v.id?s.filterActive:s.filterButton} onPress={()=>setServiceRequestDraft({...d,existingServiceId:v.id})}><Text style={d.existingServiceId===v.id?s.filterActiveText:s.filterText}>Use existing: {v.name}</Text></Pressable>)}
+         </View>
+         {matching.length===0?<Text style={s.muted}>No matching service exists here. Approval will create it and check duplicates again on the server.</Text>:null}
+        </>:null}
+       </>:null}
+       {d.mode==="create_new_category"?<>
+        <Text style={s.muted}>New category name</Text>
+        <TextInput value={d.newCategoryName} onChangeText={(v:string)=>setServiceRequestDraft({...d,newCategoryName:v})} placeholder="Enter new category name" style={s.input}/>
+        <Text style={s.muted}>A duplicate category name will be blocked. Choose the existing category instead.</Text>
+       </>:null}
+       {d.mode==="reject"?<>
+        <Text style={s.muted}>Rejection reason (required)</Text>
+        <TextInput value={d.rejectionReason} onChangeText={(v:string)=>setServiceRequestDraft({...d,rejectionReason:v})} placeholder="Explain why this service request is rejected" multiline style={[s.input,{minHeight:76,textAlignVertical:"top"}]}/>
+       </>:null}
+       <View style={s.actions}>
+        <Pressable style={s.primary} onPress={decideProfessionalServiceRequest}><Text style={s.primaryText}>{d.mode==="reject"?"Confirm Rejection":"Approve & Assign Service"}</Text></Pressable>
+        <Pressable style={s.secondary} onPress={()=>setServiceRequestDraft(null)}><Text>Cancel</Text></Pressable>
+       </View>
+      </>}
+     </View>;
+    })}
+    <Text style={s.sectionTitle}>Recently reviewed</Text>
+    {data.serviceRequests.filter((x:any)=>x.status!=="pending").slice(0,20).map((x:any)=><View key={x.id} style={s.item}><View style={{flex:1}}><Text style={s.rowTitle}>{x.service_name}{x.sub_service_name?" · "+x.sub_service_name:""}</Text><Text style={s.muted}>{x.category_name} · {x.status}{x.admin_note?" · "+x.admin_note:""}</Text><Text style={s.muted}>Professional: {x.professional_id}</Text></View><Text style={s.badge}>{x.status}</Text></View>)}
    </Section>}
    {tab==="offers"&&<Section title="Offers & Coupons">
     <Text style={s.muted}>Create and schedule offers. New coupons are stored dynamically; checkout redemption must be enabled separately before discounts affect payment totals.</Text>
