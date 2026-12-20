@@ -94,8 +94,9 @@ begin
      where id=p_existing_service_id
        and category_id=v_category_id
        and status='active'
+       and lower(trim(name))=lower(v_service_name)
      for share;
-    if v_service_id is null then raise exception 'Selected existing service is not active in the selected category'; end if;
+    if v_service_id is null then raise exception 'Selected existing service does not match the requested service in this category'; end if;
   else
     select id into v_service_id
       from public.service_catalogue_services
