@@ -16,7 +16,7 @@ export default function AdminHome(){
  const[session,setSession]=useState<any>(null);
  const[email,setEmail]=useState(""),[password,setPassword]=useState(""),[message,setMessage]=useState("");
  const[items,setItems]=useState<Item[]>([]),[pros,setPros]=useState<Professional[]>([]),[skills,setSkills]=useState<Skill[]>([]);
- const[areas,setAreas]=useState<Area[]>([]),[reputation,setReputation]=useState<Reputation|null>(null),[customers,setCustomers]=useState<any[]>([]),[complaints,setComplaints]=useState<any[]>([]),[portfolio,setPortfolio]=useState<Portfolio[]>([]);\n const[areaDraft,setAreaDraft]=useState<Partial<Area>|null>(null),[areaSaving,setAreaSaving]=useState(false);\n const[activeTab,setActiveTab]=useState("overview");
+ const[areas,setAreas]=useState<Area[]>([]),[reputation,setReputation]=useState<Reputation|null>(null),[gpsArea,setGpsArea]=useState(""),[customers,setCustomers]=useState<any[]>([]),[complaints,setComplaints]=useState<any[]>([]),[portfolio,setPortfolio]=useState<Portfolio[]>([]);\n const[areaDraft,setAreaDraft]=useState<Partial<Area>|null>(null),[areaSaving,setAreaSaving]=useState(false);\n const[activeTab,setActiveTab]=useState("overview");
  const[jobs,setJobs]=useState<any[]>([]),[payments,setPayments]=useState<any[]>([]),[notifications,setNotifications]=useState<any[]>([]),[auditLogs,setAuditLogs]=useState<any[]>([]),[offers,setOffers]=useState<any[]>([]);\n const[search,setSearch]=useState(""),[statusFilter,setStatusFilter]=useState("all");
  const[selected,setSelected]=useState<Professional|null>(null),[loading,setLoading]=useState(false);
 
@@ -49,10 +49,33 @@ export default function AdminHome(){
  async function setStatus(id:string,status:"active"|"suspended"){const{error}=await supabase.rpc("admin_set_professional_status",{p_user_id:id,p_status:status});if(error){setMessage(error.message);return;}\n await loadMarketplace();await audit(status,"professional",id);await loadAudit()}
  async function setAvailability(id:string,available:boolean){const{error}=await supabase.rpc("admin_set_professional_availability",{p_user_id:id,p_available:available});if(error)setMessage(error.message);else await loadMarketplace()}
  async function inspectProfessional(p:Professional){
-   setSelected(p);setReputation(null);setAreas([]);
-   const[a,r]=await Promise.all([supabase.rpc("admin_professional_service_areas",{p_user_id:p.user_id}),supabase.rpc("admin_professional_reputation",{p_user_id:p.user_id})]);
+   setSelected(p);setReputation(null);setAreas([]);setGpsArea("Checking saved GPS location…");
+   const[a,r,g]=await Promise.all([
+     supabase.rpc("admin_professional_service_areas",{p_user_id:p.user_id}),
+     supabase.rpc("admin_professional_reputation",{p_user_id:p.user_id}),
+     supabase.rpc("admin_professional_360",{p_user_id:p.user_id})
+   ]);
    if(a.error)setMessage(a.error.message);else setAreas((a.data||[]) as Area[]);
    if(r.error)setMessage(r.error.message);else setReputation(r.data||{});
+   if(g.error){setGpsArea("Could not load GPS details: "+g.error.message);return;}
+   const pp=g.data?.professional||{};
+   const lat=Number(pp.base_latitude),lon=Number(pp.base_longitude);
+   if(pp.base_latitude==null||pp.base_longitude==null||!Number.isFinite(lat)||!Number.isFinite(lon)){
+     setGpsArea("No GPS coordinates saved in professional profile.");return;
+   }
+   const coords=lat.toFixed(6)+", "+lon.toFixed(6);
+   try{
+     const response=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=10&lat=${encodeURIComponent(String(lat))}&lon=${encodeURIComponent(String(lon))}`,{headers:{"Accept-Language":"en"}});
+     if(!response.ok)throw new Error("Reverse geocoding unavailable");
+     const result=await response.json();
+     const address=result.address||{};
+     const city=address.city||address.town||address.village||address.municipality||address.city_district||address.county||address.state_district||"";
+     const state=address.state||"";
+     const place=[city,state].filter(Boolean).join(", ");
+     setGpsArea((place||result.display_name||"Location found")+` • GPS: ${coords} • Radius: ${pp.service_radius_km??p.service_radius_km??"—"} km`);
+   }catch{
+     setGpsArea(`GPS saved: ${coords} • Radius: ${pp.service_radius_km??p.service_radius_km??"—"} km (place name could not be resolved)`);
+   }
  }
  async function saveArea(action:"create"|"update"|"delete",area?:Area){
   if(!selected)return;
@@ -107,7 +130,7 @@ async function setSkill(id:string,active:boolean){const{error}=await supabase.rp
     ["Would hire again",\`\${reputation?.would_hire_again_pct??0}%\`],
     ["Reviews",\`\${reputation?.reviews_total??0}\`],
    ].map(([a,b])=><div key={a} style={s.metric}><span style={s.muted}>{a}</span><strong>{b}</strong></div>)}</div>
-   <h3>Service areas</h3><button style={s.primary} onClick={()=>setAreaDraft({label:"",city:selected.city||"",state:selected.state||"",radius_km:10,is_primary:areas.length===0})}>Add service area</button>
+   <h3>GPS registration location</h3><div style={s.area}><div><strong>{gpsArea||"GPS location not checked."}</strong><span style={{display:"block",color:"#666",marginTop:4}}>Resolved from the coordinates saved during professional registration. This is an approximate area, not a public street address.</span></div></div><h3>Service areas</h3><button style={s.primary} onClick={()=>setAreaDraft({label:"",city:selected.city||"",state:selected.state||"",radius_km:10,is_primary:areas.length===0})}>Add service area</button>
    {areaDraft&&<div style={s.editor}>
     <input style={s.input} placeholder="Area label" value={areaDraft.label||""} onChange={e=>setAreaDraft({...areaDraft,label:e.target.value})}/>
     <div style={s.two}><input style={s.input} placeholder="City" value={areaDraft.city||""} onChange={e=>setAreaDraft({...areaDraft,city:e.target.value})}/><input style={s.input} placeholder="State" value={areaDraft.state||""} onChange={e=>setAreaDraft({...areaDraft,state:e.target.value})}/></div>
